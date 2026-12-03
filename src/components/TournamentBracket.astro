@@ -1,0 +1,268 @@
+---
+// How a tournament works: two groups, then semi-finals and a final.
+// Nkazimlo's under-12s are the yellow square in group A.
+---
+
+<figure class="bracket">
+  <div class="grid">
+    <p class="stage s1">Group stage</p>
+    <p class="stage s2">Semi-finals</p>
+    <p class="stage s3">Final</p>
+
+    <div class="group ga">
+      <div>
+        <p class="name">Group A</p>
+        <p class="size">3–4 schools</p>
+      </div>
+      <div>
+        <p class="teams" aria-hidden="true"><i class="us"></i><i></i><i></i><i class="open"></i></p>
+        <p class="us-label">Nkazimlo</p>
+      </div>
+    </div>
+    <div class="group gb">
+      <div>
+        <p class="name">Group B</p>
+        <p class="size">3–4 schools</p>
+      </div>
+      <div>
+        <p class="teams" aria-hidden="true"><i></i><i></i><i></i><i class="open"></i></p>
+      </div>
+    </div>
+
+    <span class="link l1" aria-hidden="true"></span>
+    <p class="match m1">Semi-final 1</p>
+    <p class="match m2">Semi-final 2</p>
+    <span class="link l2" aria-hidden="true"></span>
+    <p class="match final">Final</p>
+  </div>
+</figure>
+
+<style>
+  .bracket {
+    --line: #b9b3a5;
+    --box: var(--rule);
+    --gap: 16px;
+    margin: 44px 0 0;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) 40px minmax(0, 1fr) 40px minmax(0, 0.8fr);
+    grid-template-rows: auto 1fr 1fr;
+    grid-template-areas:
+      "s1 . s2 . s3"
+      "ga l1 m1 l2 f"
+      "gb l1 m2 l2 f";
+    row-gap: var(--gap);
+  }
+  .s1 {
+    grid-area: s1;
+  }
+  .s2 {
+    grid-area: s2;
+  }
+  .s3 {
+    grid-area: s3;
+  }
+  .ga {
+    grid-area: ga;
+  }
+  .gb {
+    grid-area: gb;
+  }
+  .l1 {
+    grid-area: l1;
+  }
+  .l2 {
+    grid-area: l2;
+  }
+  .m1 {
+    grid-area: m1;
+  }
+  .m2 {
+    grid-area: m2;
+  }
+  .final {
+    grid-area: f;
+  }
+
+  .stage {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .group {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 20px;
+    border: 1px solid var(--box);
+  }
+  .name {
+    font-size: 1.25rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+  }
+  .size {
+    margin-top: 2px;
+    font-size: 0.9375rem;
+    color: var(--muted);
+  }
+  .teams {
+    display: flex;
+    gap: 6px;
+  }
+  .teams i {
+    width: 22px;
+    height: 22px;
+    background: #e6e2d8;
+  }
+  .teams .us {
+    background: var(--sun);
+  }
+  .teams .open {
+    background: none;
+    border: 1px dashed var(--line);
+  }
+  .us-label {
+    margin-top: 6px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .match {
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 64px;
+    border: 1px solid var(--box);
+    font-weight: 500;
+  }
+  .final {
+    min-height: 96px;
+    border: 0;
+    background: var(--sun);
+    color: #141414;
+    font-size: 1.5rem;
+    letter-spacing: -0.02em;
+  }
+  /* Connecting lines. The rows are equally tall, so each row's middle sits at a quarter. */
+  .link {
+    position: relative;
+  }
+  .link::before,
+  .link::after {
+    content: "";
+    position: absolute;
+  }
+  /* Groups to semi-finals: a line from each group, joined in the middle. */
+  .l1 {
+    background: linear-gradient(var(--line), var(--line)) center / 1px calc(50% + var(--gap) / 2)
+      no-repeat;
+  }
+  .l1::before,
+  .l1::after {
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--line);
+  }
+  .l1::before {
+    top: calc((100% - var(--gap)) / 4);
+  }
+  .l1::after {
+    bottom: calc((100% - var(--gap)) / 4);
+  }
+  /* Semi-finals to the final. */
+  .l2::before {
+    left: 0;
+    width: 50%;
+    top: calc((100% - var(--gap)) / 4);
+    bottom: calc((100% - var(--gap)) / 4);
+    border: 1px solid var(--line);
+    border-left: 0;
+  }
+  .l2::after {
+    left: 50%;
+    right: 0;
+    top: 50%;
+    border-top: 1px solid var(--line);
+  }
+
+  /* Phones: the stages run from top to bottom. */
+  @media (max-width: 719px) {
+    .bracket {
+      --gap: 12px;
+    }
+    .grid {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: none;
+      grid-template-areas:
+        "ga gb"
+        "l1 l1"
+        "m1 m2"
+        "l2 l2"
+        "f f";
+      column-gap: var(--gap);
+      row-gap: 0;
+    }
+    .stage {
+      display: none;
+    }
+    .group {
+      display: block;
+      padding: 14px 14px 16px;
+    }
+    .group > div + div {
+      margin-top: 12px;
+    }
+    .teams i {
+      width: 18px;
+      height: 18px;
+    }
+    .match {
+      min-height: 56px;
+    }
+    .final {
+      min-height: 72px;
+      font-size: 1.25rem;
+    }
+    .link {
+      height: 28px;
+    }
+    .l1 {
+      background: linear-gradient(var(--line), var(--line)) center / calc(50% + var(--gap) / 2) 1px
+        no-repeat;
+    }
+    .l1::before,
+    .l1::after {
+      top: 0;
+      bottom: 0;
+      right: auto;
+      border-top: 0;
+      border-left: 1px solid var(--line);
+    }
+    .l1::before {
+      left: calc((100% - var(--gap)) / 4);
+    }
+    .l1::after {
+      left: calc(100% - (100% - var(--gap)) / 4);
+    }
+    .l2::before {
+      top: 0;
+      bottom: auto;
+      height: 50%;
+      left: calc((100% - var(--gap)) / 4);
+      right: calc((100% - var(--gap)) / 4);
+      width: auto;
+      border: 1px solid var(--line);
+      border-top: 0;
+    }
+    .l2::after {
+      top: 50%;
+      bottom: 0;
+      left: 50%;
+      right: auto;
+      border-top: 0;
+      border-left: 1px solid var(--line);
+    }
+  }
+</style>

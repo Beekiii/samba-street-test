@@ -55,20 +55,19 @@ export const BUDGET_2027: { item: string; amount: number | null; placeholderShar
 ];
 
 // ---------- The season ----------
-// Planned sessions per month: three a week, on Tuesday, Wednesday and Thursday
-// (the planned days, still to be confirmed with the school), in the 2027 school
-// terms (6 Apr – 25 Jun, 20 Jul – 22 Sep, 5 Oct – 8 Dec) and without public
-// holidays (27 April, 16 June). Training starts in the second week of term 2
-// (13 April), after selection day. Squares on the site fill in as sessions are
+// The training days and the 2027 calendar for public schools (Government Gazette 52178).
+// The site works out every planned session from these dates: the squares (a row per
+// school term) and the training weeks on the homepage. Squares fill in as sessions are
 // added to data/sessions.csv.
-export const SEASON_PLAN: { month: string; planned: number }[] = [
-  { month: "2027-04", planned: 8 },
-  { month: "2027-05", planned: 12 },
-  { month: "2027-06", planned: 11 },
-  { month: "2027-07", planned: 6 },
-  { month: "2027-08", planned: 13 },
-  { month: "2027-09", planned: 10 },
-  { month: "2027-10", planned: 12 },
-  { month: "2027-11", planned: 13 },
-  { month: "2027-12", planned: 4 },
-];
+export const SEASON = {
+  firstSession: "2027-04-13", // a Tuesday, after selection day
+  trainingDays: [2, 3, 4], // Tuesday, Wednesday and Thursday (0 is Sunday)
+  // The school terms from the first session on: first and last school day for learners.
+  terms: [
+    { name: "Term 2", from: "2027-04-06", to: "2027-06-25" },
+    { name: "Term 3", from: "2027-07-20", to: "2027-09-22" },
+    { name: "Term 4", from: "2027-10-05", to: "2027-12-08" },
+  ],
+  // Public and school holidays from April to December. Only those on training days matter.
+  holidays: ["2027-04-26", "2027-04-27", "2027-05-01", "2027-06-16", "2027-08-09", "2027-09-24", "2027-12-16"],
+};

@@ -21,7 +21,7 @@ npm run preview  # preview the built site
 | Payment links behind the donate buttons | `DONATE_LINKS` in `src/site.ts` |
 | Start budget (the amounts on the homepage and Where it goes) | `START_BUDGET` in `src/site.ts` |
 | Budget 2027 (the bars on the homepage and Where it goes) | `BUDGET_2027` in `src/site.ts` |
-| Planned sessions per month (the squares) | `SEASON_PLAN` in `src/site.ts` |
+| The season: first session, training days, school terms and holidays (the squares and the training weeks on the homepage) | `SEASON` in `src/site.ts` |
 | Money in and out, shown on the site | `data/finances.csv` |
 | Training log, shown on the site | `data/sessions.csv` |
 | Contact email, site description | `src/site.ts` |
@@ -29,7 +29,6 @@ npm run preview  # preview the built site
 | Homepage text | `src/pages/index.astro` |
 | Other pages | `src/pages/donate/`, `src/pages/where-it-goes.astro`, `src/pages/foundation.astro` |
 | Donate box (monthly/once, amounts) | `src/components/DonateBox.astro` |
-| Voice message at the bottom (the Michael Jackson quote) | text in `src/pages/index.astro`, player in `src/components/VoiceNote.astro` |
 | Journal posts | In the browser via Pages CMS (see [Journal](#journal) below). Files: `src/content/journal/` (text), `src/assets/journal/` (photos) |
 | Journal pages and design | `src/pages/journal/` (list and post pages), "From the journal" in `src/pages/index.astro` |
 | Header and footer | `src/components/SiteHeader.astro`, `src/components/SiteFooter.astro` |

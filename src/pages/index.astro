@@ -6,10 +6,10 @@ import SiteFooter from "../components/SiteFooter.astro";
 import DonateBox from "../components/DonateBox.astro";
 import SeasonSquares from "../components/SeasonSquares.astro";
 import BudgetBars from "../components/BudgetBars.astro";
-import VoiceNote from "../components/VoiceNote.astro";
+import TournamentBracket from "../components/TournamentBracket.astro";
 import { CONTACT_EMAIL } from "../site";
 import { getPublishedPosts, postUrl, formatDate, isoDate } from "../journal";
-import { startBudget, publicFinances, loadSessions, goal, euro } from "../transparency";
+import { startBudget, publicFinances, loadSessions, goal, euro, trainingWeeks, seasonTerms } from "../transparency";
 import { money } from "../dashboard/finances";
 
 import hero from "../assets/site/hero.jpg";
@@ -24,6 +24,11 @@ import tournament from "../assets/site/tournament.jpg";
 const budget = startBudget();
 const finances = await publicFinances();
 const sessions = loadSessions();
+// The whole season: sessions planned and held, for the counter above the squares.
+const season = seasonTerms(sessions).reduce(
+  (t, m) => ({ planned: t.planned + m.planned, held: t.held + m.held }),
+  { planned: 0, held: 0 },
+);
 const progress = await goal();
 
 // Latest journal posts, shown once there are any.
@@ -32,13 +37,14 @@ const posts = (await getPublishedPosts()).slice(0, 3);
 // The hero photo as link preview (WhatsApp, Facebook and so on).
 const shareImage = await getImage({ src: hero, width: 1200, format: "jpg" });
 
+// The chapters of the page, from November 2026 to 2028.
 const overview = [
-  { when: "2010", what: "The goal" },
   { when: "Nov 2026", what: "What we saw" },
   { when: "Dec 2026", what: "We are here", here: true },
   { when: "Apr 2027", what: "First training" },
   { when: "Every 2 months", what: "A tournament" },
   { when: "Dec 2027", what: "A full season" },
+  { when: "2028", what: "Growing" },
 ];
 
 const observations = [
@@ -69,13 +75,27 @@ const observations = [
 ];
 
 // Weeks with training in a year, as 52 small blocks.
-const weeksNow = Array.from({ length: 52 }, (_, i) => i === 37 || i === 38);
-// From the second week of term 2 (week 15) to the end of term 4 (week 49),
-// without the school holidays (weeks 26–28 and 39).
-const holidayWeeks = [25, 26, 27, 38];
-const weeksFromApril = Array.from(
-  { length: 52 },
-  (_, i) => i >= 14 && i <= 48 && !holidayWeeks.includes(i),
+// Now: the under-10s and under-12s only train in the two weeks before their one
+// tournament, which is always in term 2 (here in May).
+const weeksNow = Array.from({ length: 52 }, (_, i) => i === 19 || i === 20);
+// From April 2027: every week with a planned session, worked out from the school
+// calendar in src/site.ts (the same dates as the season squares).
+const plannedWeeks = trainingWeeks();
+const weeksFromApril = Array.from({ length: 52 }, (_, i) => plannedWeeks.has(i + 1));
+// Month names under the strips. A week counts for the month its Thursday falls in (the
+// ISO weeks of the 2027 school calendar): the first week of each month, then the end.
+const monthStarts = [1, 5, 9, 13, 18, 22, 26, 31, 35, 40, 44, 48, 53];
+// On phones a strip folds into two rows: January to June (weeks 1–25), then July to December.
+const firstRowWeeks = monthStarts[6] - 1;
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"].map(
+  (label, m) => {
+    const start = monthStarts[m];
+    const secondRow = m >= 6;
+    return {
+      label,
+      style: `--start: ${start}; --span: ${monthStarts[m + 1] - start}; --phone-start: ${secondRow ? start - firstRowWeeks : start}; --phone-row: ${secondRow ? 4 : 2}`,
+    };
+  },
 );
 ---
 
@@ -97,13 +117,12 @@ const weeksFromApril = Array.from(
 
     <div class="wrap hero-content">
       <div>
-        <p class="hero-date">11 June 2010 · Soccer City, Johannesburg</p>
+        <p class="hero-date">Season one · Khayelitsha, Cape Town</p>
         <h1>Bring back Samba football<span class="dot">.</span></h1>
       </div>
       <p class="intro">
-        Siphiwe Tshabalala scored the first goal of the 2010 World Cup. A month later, the
-        Netherlands played the final in the same stadium. That goal is our badge: football played
-        for joy. We're bringing it to Khayelitsha, Cape Town.
+        From April 2027, when school ends at Nkazimlo Primary School, the football starts. Three
+        afternoons a week, with a new coach and everything the under-12s need to play.
       </p>
     </div>
     <ol class="wrap overview" aria-label="The season at a glance">
@@ -129,8 +148,9 @@ const weeksFromApril = Array.from(
         <h2>Four teams. Two balls. One coach.</h2>
         <p class="lead">
           We spent two weeks at Nkazimlo Primary School in Khayelitsha, one of the largest
-          townships in South Africa. The school has four teams, boys under 10, under 12 and under 14
-          and girls under 14: about 80 kids.
+          townships in South Africa. The school has four teams, boys under 10, under 12, under 14
+          and girls under 14: about 80 kids. There are plenty of players, but the teams are short of
+          almost everything else.
         </p>
         <div class="photos">
           <figure class="big">
@@ -180,19 +200,24 @@ const weeksFromApril = Array.from(
           <p>No boots, no match.</p>
         </figure>
         <p class="lead">
-          Most kids have boots with holes and missing studs. In the Netherlands, nobody would wear
-          them anymore. Some train in socks or sneakers. At matches, kids without football boots
-          aren't allowed to play.
+          Most kids have boots with holes and missing studs. Some train in socks or sneakers. At
+          matches, kids without football boots aren't allowed to play, so many of them spend match
+          day on the sideline.
         </p>
         <div class="weeks">
-          <p class="label">Under-10s and under-12s, worst case: weeks with training in a year</p>
+          <p class="label">
+            Now: training weeks of the <span class="nowrap">under-10s</span> and
+            <span class="nowrap">under-12s</span>
+          </p>
           <div class="strip" aria-hidden="true">
-            {weeksNow.map((on) => <i class:list={{ on }} />)}
+            {weeksNow.map((on, i) => <i class:list={{ on, "second-half": i >= firstRowWeeks }} />)}
+            {months.map((m) => <span style={m.style}>{m.label}</span>)}
           </div>
           <p class="weeks-cap">
             <strong>2 of 52 weeks.</strong> The teams only train when a match is coming up. For the under-10s
-            and under-12s, that's the two weeks before their one knockout tournament. The under-14s haven't
-            trained since their league ended, three months ago.
+            and under-12s, that's the two weeks before their only tournament of the year. The
+            <span class="nowrap">under-14s'</span> league ended three months ago, and they haven't
+            trained since.
           </p>
         </div>
       </div>
@@ -207,8 +232,8 @@ const weeksFromApril = Array.from(
       <div class="body reveal">
         <h2>To start in April, we need {euro(budget.total)} before selection day.</h2>
         <p class="lead">
-          Stichting Samba Street is registered in the Netherlands this month. This is what has to be
-          there on the first day of training:
+          Stichting Samba Street is registered in the Netherlands this month. With your help, all of
+          this is ready for the first day of training:
         </p>
         <ul class="needs">
           {
@@ -243,23 +268,25 @@ const weeksFromApril = Array.from(
       <div class="body reveal">
         <h2>Selection day. Then training, three times a week.</h2>
         <p class="lead">
-          Every boy in the under-10 or under-12 age group who wants to play can take part in
+          Every boy in the under-10 or under-12 age group who wants to play can take part in the
           selection day. The best 20 form the school's under-12 team.
         </p>
         <p class="lead">
-          A new coach with CAF licences and the school's assistant coach train them three times a
-          week, 1.5 hours after school. The school's coach keeps coaching the other three teams and
-          helps run the project, from selection day to the tournaments. Every session is logged:
-          date, players, minutes and drills.
+          A new coach with CAF licences and the school's assistant coach train the under-12s three
+          times a week, 1.5 hours after school. Every session is logged: date, players, minutes and
+          drills.
         </p>
         <p class="lead">
-          All four teams get gear, the girls too: balls, cones, ladders, bibs, two small goals,
-          football boots and shirts. The under-12s get theirs first.
+          All four teams get gear, including the girls: balls, cones, ladders, bibs, two small
+          goals, football boots and shirts.
         </p>
         <div class="weeks">
-          <p class="label">From April 2027: weeks with training</p>
+          <p class="label">
+            From April 2027: training weeks of the <span class="nowrap">under-12s</span>
+          </p>
           <div class="strip" aria-hidden="true">
-            {weeksFromApril.map((on) => <i class:list={{ on }} />)}
+            {weeksFromApril.map((on, i) => <i class:list={{ on, "second-half": i >= firstRowWeeks }} />)}
+            {months.map((m) => <span style={m.style}>{m.label}</span>)}
           </div>
           <p class="weeks-cap">
             <strong>Every school week.</strong> Three times a week, from April to the end of the school
@@ -285,9 +312,10 @@ const weeksFromApril = Array.from(
       <div class="body reveal">
         <h2>A tournament of our own.</h2>
         <p class="lead">
-          So the kids actually get to play matches, not just one knockout game a year. Each
-          tournament has 6 to 8 schools. Six have already said yes.
+          So the kids get to play matches regularly, not just one tournament a year. Every two
+          months, there's a tournament with 6 to 8 schools. Seven are already on board.
         </p>
+        <TournamentBracket />
         <figure class="wide">
           <Image
             src={tournament}
@@ -324,13 +352,22 @@ const weeksFromApril = Array.from(
       </div>
     </article>
 
-    <!-- Follow the season: every session gets a square -->
+    <!-- Follow the season: every training session gets a square -->
     <section class="block" aria-labelledby="season-title">
       <p class="label">Follow the season</p>
       <div class="reveal">
-        <h2 id="season-title">Every session gets a square.</h2>
-        <p class="lead">Squares fill in as sessions happen: date, players, minutes and drills.</p>
+        <h2 id="season-title">Every training session gets a square.</h2>
+        <p class="lead">
+          One square for each of the {season.planned} training sessions of the under-12s in 2027. It
+          turns green once the session has been held and logged: date, players, minutes and drills.
+        </p>
+        <div class="goal">
+          <p class="goal-big num season-count">
+            {season.held} <span>of {season.planned} sessions held</span>
+          </p>
+        </div>
         <SeasonSquares />
+        <a class="btn-line more" href="/where-it-goes/">See the training log →</a>
       </div>
     </section>
 
@@ -417,21 +454,6 @@ const weeksFromApril = Array.from(
           >Get in touch →</a
         >
       </div>
-    </div>
-  </section>
-
-  <!-- A message from 1993: Michael Jackson's words as a voice message with transcript -->
-  <section class="wrap message" aria-labelledby="message-title">
-    <p class="label" id="message-title">A message from 1993</p>
-    <div class="reveal">
-      <VoiceNote
-        name="Michael Jackson"
-        context="Grammy Awards, 1993"
-        paragraphs={[
-          "Today, when I create my music, I feel like an instrument of nature. I wonder what delight nature must feel when we open our hearts and express our God-given talents. The sound of approval rolls across the universe, and the whole world abounds in magic. Wonder fills our hearts, for what we have glimpsed, for an instant, the playfulness of life.",
-          "And that's why I love children and learn so much from being around them. I realise that many of our world's problems today – from the inner city crime, to large scale wars and terrorism, and our overcrowded prisons – are a result of the fact that children have had their childhood stolen from them. The magic, the wonder, the mystery, and the innocence of a child's heart, are the seeds of creativity that will heal the world. I really believe that.",
-        ]}
-      />
     </div>
   </section>
 
@@ -779,11 +801,25 @@ const weeksFromApril = Array.from(
     margin: 14px 0 16px;
   }
   .strip i {
+    grid-row: 1;
     height: 30px;
     background: #e6e2d8;
   }
   .strip i.on {
     background: var(--accent);
+  }
+  /* Month names under the weeks, each starting at the week its month starts in. */
+  .strip span {
+    grid-row: 2;
+    grid-column: var(--start) / span var(--span);
+    margin-top: 4px;
+    padding-left: 5px;
+    border-left: 1px solid var(--rule);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
   }
   .weeks-cap {
     font-size: 1.2rem;
@@ -792,6 +828,10 @@ const weeksFromApril = Array.from(
   }
   .weeks-cap strong {
     font-weight: 500;
+  }
+  /* Keeps words like "under-14s" together instead of breaking at the hyphen. */
+  .nowrap {
+    white-space: nowrap;
   }
 
   /* ---------- December 2026: the money ---------- */
@@ -963,23 +1003,6 @@ const weeksFromApril = Array.from(
     max-width: 24em;
   }
 
-  /* ---------- A message from 1993 ---------- */
-  .message {
-    --rail: 230px;
-    display: grid;
-    gap: 16px;
-    padding-top: 128px;
-  }
-  @media (min-width: 900px) {
-    .message {
-      grid-template-columns: var(--rail) 1fr;
-      gap: 0;
-    }
-    .message > .label {
-      padding-top: 24px;
-    }
-  }
-
   /* ---------- Funds, companies, clubs ---------- */
   .partners {
     padding-top: 96px;
@@ -1062,12 +1085,21 @@ const weeksFromApril = Array.from(
     .overview span {
       font-size: 0.8125rem;
     }
+    /* Two rows: January to June (25 weeks), July to December (27 weeks). */
     .strip {
-      grid-template-columns: repeat(26, 1fr);
+      grid-template-columns: repeat(27, 1fr);
       gap: 2px;
     }
     .strip i {
       height: 18px;
+    }
+    .strip i.second-half {
+      grid-row: 3;
+    }
+    .strip span {
+      grid-row: var(--phone-row);
+      grid-column: var(--phone-start) / span var(--span);
+      margin-bottom: 8px;
     }
     .inout {
       grid-template-columns: 1fr 1fr;

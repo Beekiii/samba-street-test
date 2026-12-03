@@ -5,7 +5,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadFinances, totals, parseCsv, parseDate, money, monthLabel } from "./dashboard/finances";
-import { START_BUDGET, BUDGET_2027, SEASON_PLAN } from "./site";
+import { START_BUDGET, BUDGET_2027, SEASON } from "./site";
 
 const FINANCES_FILE = "data/finances.csv";
 const SESSIONS_FILE = "data/sessions.csv";
@@ -82,12 +82,56 @@ export function loadSessions(): Session[] {
   return sessions.sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** One entry per month of the season: sessions planned and sessions held. */
-export function seasonMonths(sessions: Session[]) {
-  return SEASON_PLAN.map(({ month, planned }) => ({
-    month,
-    label: monthLabel(month),
-    planned,
-    held: sessions.filter((s) => s.date.startsWith(month)).length,
-  }));
+// ---------- The season ----------
+// Dates are "YYYY-MM-DD" strings, handled in UTC so a time zone can't shift a day.
+const toDate = (s: string) => new Date(`${s}T00:00:00Z`);
+const toIso = (d: Date) => d.toISOString().slice(0, 10);
+
+/** The ISO week number: weeks start on Monday, and week 1 holds the year's first Thursday. */
+function isoWeek(d: Date) {
+  const thursday = new Date(d);
+  thursday.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 3);
+  const january1 = Date.UTC(thursday.getUTCFullYear(), 0, 1);
+  return Math.floor((thursday.getTime() - january1) / 86400000 / 7) + 1;
+}
+
+/** Every planned session: the training days within the school terms, without holidays. */
+export function plannedSessions(): string[] {
+  const { firstSession, trainingDays, terms, holidays } = SEASON;
+  const dates: string[] = [];
+  const last = toDate(terms[terms.length - 1].to);
+  for (const d = toDate(firstSession); d <= last; d.setUTCDate(d.getUTCDate() + 1)) {
+    const day = toIso(d);
+    const inTerm = terms.some(({ from, to }) => from <= day && day <= to);
+    if (inTerm && trainingDays.includes(d.getUTCDay()) && !holidays.includes(day)) dates.push(day);
+  }
+  return dates;
+}
+
+/** The weeks of the year (ISO week numbers) with at least one planned session. */
+export function trainingWeeks(): Set<number> {
+  return new Set(plannedSessions().map((day) => isoWeek(toDate(day))));
+}
+
+/** One entry per school term: its planned sessions, the months they fall in, and the sessions held. */
+export function seasonTerms(sessions: Session[]) {
+  const planned = plannedSessions();
+  return SEASON.terms.map(({ name, from, to }) => {
+    const days = planned.filter((day) => from <= day && day <= to);
+    // The months under the squares: the session each month starts at, and how many it has.
+    const months: { label: string; start: number; count: number }[] = [];
+    days.forEach((day, i) => {
+      const label = monthLabel(day.slice(0, 7));
+      const last = months[months.length - 1];
+      if (last && last.label === label) last.count++;
+      else months.push({ label, start: i + 1, count: 1 });
+    });
+    return {
+      name,
+      range: months.length ? `${months[0].label} – ${months[months.length - 1].label}` : "",
+      planned: days.length,
+      held: sessions.filter((s) => from <= s.date && s.date <= to).length,
+      months,
+    };
+  });
 }
