@@ -2,7 +2,7 @@
 
 Website for Stichting Samba Street, a football academy at Nkazimlo Primary School in Khayelitsha, Cape Town. Built with [Astro](https://astro.build) as a static site.
 
-The homepage tells one story along a timeline: what we saw (November 2026), where we are now (December 2026, with the start budget and a donate button), the plan from March 2027, and how to follow the season. Other pages: Donate, Where it goes (every euro and every session), About the foundation, and the Journal.
+The homepage tells one story along a timeline: what we saw (November 2026), where we are now (December 2026, with the start budget and a donate button), the plan from April 2027, and how to follow the season. Other pages: Donate, Where it goes (every euro and every session), About the foundation, and the Journal.
 
 ## Run it locally
 
@@ -81,7 +81,7 @@ The photos in `src/assets/site/` are placeholders until the academy has its own 
 | `tyres.jpg` | November 2026 | [Pexels (photo 6156594)](https://www.pexels.com/photo/6156594/) | Pexels License (free) |
 | `ball.jpg` | November 2026 | [Pexels (photo 701773)](https://www.pexels.com/photo/701773/) | Pexels License (free) |
 | `boots.jpg` | No boots, no match | [Pexels (photo 38468657)](https://www.pexels.com/photo/38468657/) | Pexels License (free) |
-| `khayelitsha-centre.jpg` | March 2027 | Andrea Grips, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Khayelitsha_Football_for_Hope_Centre.jpg) | CC BY-SA 3.0 – credit required |
+| `khayelitsha-centre.jpg` | April 2027 | Andrea Grips, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Khayelitsha_Football_for_Hope_Centre.jpg) | CC BY-SA 3.0 – credit required |
 | `tournament.jpg` | Tournaments | Pexels (photo 38717055) | Pexels License (free) |
 
 The Wikimedia photo needs a credit, which is in the homepage footer. Remove that line once the photo is replaced.

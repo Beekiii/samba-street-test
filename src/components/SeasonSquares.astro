@@ -5,7 +5,7 @@ import { loadSessions, seasonMonths } from "../transparency";
 const months = seasonMonths(loadSessions());
 ---
 
-<div class="season">
+<div class="season" style={`--months: ${months.length}`}>
   {
     months.map((m) => (
       <div>
@@ -24,7 +24,7 @@ const months = seasonMonths(loadSessions());
 <style>
   .season {
     display: grid;
-    grid-template-columns: repeat(10, 1fr);
+    grid-template-columns: repeat(var(--months), 1fr);
     gap: 20px;
     margin-top: 40px;
   }
@@ -33,10 +33,11 @@ const months = seasonMonths(loadSessions());
     color: var(--muted);
     margin-bottom: 8px;
   }
+  /* Three sessions a week, so a row of three is roughly one week. */
   .sq {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 5px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
   }
   .sq i {
     aspect-ratio: 1;

@@ -5,7 +5,7 @@ export const CONTACT_EMAIL = "hello@sambastreet.charity";
 
 export const SITE_NAME = "Samba Street";
 export const SITE_DESCRIPTION =
-  "Samba Street is a football academy at Nkazimlo Primary School in Khayelitsha, Cape Town: training twice a week, gear for every team and tournaments. The season starts in March 2027.";
+  "Samba Street is a football academy at Nkazimlo Primary School in Khayelitsha, Cape Town: training three times a week, gear for every team and tournaments. The season starts in April 2027.";
 
 // ---------- Stichting Samba Street ----------
 // Fill these in once the foundation is registered (December 2026).
@@ -47,7 +47,7 @@ export const START_BUDGET: { item: string; amount: number | null }[] = [
 // placeholderShare (percent) only sets the bar lengths while amounts are missing;
 // once every amount is filled in, the bars are worked out from the amounts.
 export const BUDGET_2027: { item: string; amount: number | null; placeholderShare: number }[] = [
-  { item: "Coaches, paid per session", amount: null, placeholderShare: 46 },
+  { item: "Coaches", amount: null, placeholderShare: 46 },
   { item: "Balls, cones, ladders, bibs, goals", amount: null, placeholderShare: 18 },
   { item: "Football boots and shirts", amount: null, placeholderShare: 22 },
   { item: "Tournaments", amount: null, placeholderShare: 9 },
@@ -55,17 +55,20 @@ export const BUDGET_2027: { item: string; amount: number | null; placeholderShar
 ];
 
 // ---------- The season ----------
-// Planned sessions per month (twice a week). Squares on the site fill in
-// as sessions are added to data/sessions.csv.
+// Planned sessions per month: three a week, on Tuesday, Wednesday and Thursday
+// (the planned days, still to be confirmed with the school), in the 2027 school
+// terms (6 Apr – 25 Jun, 20 Jul – 22 Sep, 5 Oct – 8 Dec) and without public
+// holidays (27 April, 16 June). Training starts in the second week of term 2
+// (13 April), after selection day. Squares on the site fill in as sessions are
+// added to data/sessions.csv.
 export const SEASON_PLAN: { month: string; planned: number }[] = [
-  { month: "2027-03", planned: 8 },
   { month: "2027-04", planned: 8 },
-  { month: "2027-05", planned: 8 },
-  { month: "2027-06", planned: 8 },
-  { month: "2027-07", planned: 8 },
-  { month: "2027-08", planned: 8 },
-  { month: "2027-09", planned: 8 },
-  { month: "2027-10", planned: 8 },
-  { month: "2027-11", planned: 8 },
-  { month: "2027-12", planned: 8 },
+  { month: "2027-05", planned: 12 },
+  { month: "2027-06", planned: 11 },
+  { month: "2027-07", planned: 6 },
+  { month: "2027-08", planned: 13 },
+  { month: "2027-09", planned: 10 },
+  { month: "2027-10", planned: 12 },
+  { month: "2027-11", planned: 13 },
+  { month: "2027-12", planned: 4 },
 ];

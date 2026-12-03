@@ -7,8 +7,9 @@ Background for anyone (or any new chat) working on this project. See [README.md]
 Samba Street is a charity football academy.
 
 - The partner school is **Nkazimlo Primary School** in Khayelitsha (found Nov 2026 through Khanyisa, a local teacher). The school has four teams (boys U10, U12, U14, girls U14), about 80 kids.
-- **Selection day in March 2027:** every boy from the U10 and U12 teams can take part; we form one team of about 20. The school's coach and a new coach, both paid per session, train them **twice a week** for the whole school year.
-- All four teams get gear, the girls too. Tournaments are planned about every two months.
+- **Selection day in April 2027**, at the start of term 2 (from 6 April): every boy in the U10 or U12 age group who wants to play can take part, and the best 20 form the school's U12 team. A new coach with CAF licences and the school's assistant coach train them **three times a week**, 1.5 hours after school, until at least the end of the 2027 school year. The school's coach keeps coaching the other three teams and helps run the project.
+- All four teams get gear, the girls too; the U12 comes first. A tournament every two months with 6–8 schools (six have said yes), on top of the existing school tournaments.
+- These points come from the plan for 2027 made for the school in December 2026, which replaced the earlier "March, twice a week" plan. The site doesn't name the coaches or say which of them are paid (the user's choice). Ask the user before filling in the coaches' amount in `BUDGET_2027`.
 - Everything is **completely free** for the kids, their parents and the school.
 - **Stichting Samba Street** is registered in the Netherlands in December 2026 (KvK, bank account, then ANBI). The legal name is used on the site; "Gods Plan" is not.
 
@@ -45,7 +46,7 @@ The website's job from December 2026: **fundraising in the Netherlands** (indivi
 
 - **Layout C, "Season"**, chosen by the user from three mockups on 2026-11-21: a timeline with a date column on the left. The user called it "fire" and said the layout is good; only small things and the text remain. Don't redesign it unless asked.
 - **Hero:** the full-width `hero.jpg` photo (taken from option A), with "11 June 2010 · Soccer City, Johannesburg", the headline "Bring back Samba football.", the intro about Tshabalala's goal, and a mini-timeline (2010 → Dec 2027). **All hero text must fit on the first screen when the page opens** (the user's request): the hero is `min-height: var(--fold, 100svh)` and the headline size depends on the screen height. Check short laptop windows (1280×620, 1470×740) and phones (390×664, 375×548). The big badge from the green mockup hero was dropped because it was too busy over the photo.
-- **Homepage, top to bottom:** hero → November 2026 (what we saw: photos, six observations, "No boots, no match.", 2 of 52 weeks) → December 2026 "We are here" (start budget, raised vs goal, Donate) → March 2027 (selection day, twice a week, every school week) → every two months (tournaments) → December 2027 → 2028 → Follow the season (squares) → From the journal (once there are posts) → Where it goes ("Budget 2027. Every euro in and out is public.": a bar per budget item, then money in, money out and sessions held) → green donate block → funds, companies and clubs (mailto) → A message from 1993 → footer.
+- **Homepage, top to bottom:** hero → November 2026 (what we saw: photos, six observations, "No boots, no match.", 2 of 52 weeks) → December 2026 "We are here" (start budget, raised vs goal, Donate) → April 2027 (selection day, three times a week, every school week) → every two months (tournaments) → December 2027 → 2028 → Follow the season (squares) → From the journal (once there are posts) → Where it goes ("Budget 2027. Every euro in and out is public.": a bar per budget item, then money in, money out and sessions held) → green donate block → funds, companies and clubs (mailto) → A message from 1993 → footer.
 - **A message from 1993** (added 2026-11-23 at the user's request): Michael Jackson's words from his 1993 Grammy speech, shown as a voice message (`src/components/VoiceNote.astro`). Pressing play runs the waveform and the time, and the transcript turns dark word by word with the current word in green. There is **no real audio**: the speech recording is copyrighted, and imitating his voice isn't an option. Without JavaScript the transcript just shows. The pill shape is the user's own choice for this element (from their reference image), an exception to "no pill-shaped buttons".
 - **Other pages:** `/donate/` (donate box, goal, short rows), `/donate/thank-you/` (where the payment provider sends donors; noindex), `/where-it-goes/` (start budget, money in and out, season squares and training log), `/foundation/` (registration details; empty fields are left out until known), `404`.
 - **Who we are** (Vince's quote and the line about Khanyisa) was replaced by the Where it goes block at the user's request (2026-11-23, from their own design image). That text is no longer on the site.
@@ -55,7 +56,7 @@ The website's job from December 2026: **fundraising in the Netherlands** (indivi
 - **Photos:** the user chose to keep the stock photos without a "stand-in photos" note.
 - **Test site:** https://test.sambastreet.charity, from the repo `Beekiii/samba-street-test` (git remote `test`, update with `git push test fundraising:main`). The repo variable `NOINDEX=1` makes `BaseLayout` add a noindex tag. DNS: `CNAME test → beekiii.github.io.` at Namecheap.
 - **Going live:** only after the registration. Fill in `FOUNDATION`, `DONATE_LINKS` and `START_BUDGET`, then merge `fundraising` into `main` (steps in README). Afterwards delete the test repo and its DNS record. Don't claim ANBI status before the Belastingdienst grants it.
-- **Text round still to do** (the user wants critical feedback first, then implement), for example "registered … this month", "every two months" vs "around every two months", and translating Vince's quote with his approval.
+- **Text round still to do** (the user wants critical feedback first, then implement), for example "registered … this month" and translating Vince's quote with his approval. Tournaments are "every two months", as in the plan for the school.
 
 Header and footer are shared components (`src/components/SiteHeader.astro`, `SiteFooter.astro`). The header has Our story, Where it goes, Journal (once there are posts) and a yellow Donate button; on phones the links fold into a "Menu" (`<details>`, no JavaScript needed).
 
@@ -81,14 +82,14 @@ Header and footer are shared components (`src/components/SiteHeader.astro`, `Sit
 - The user wants critical feedback on their text before it goes in: point out improvements first, then implement.
 - Keep the Wikimedia photo credit in the footer as it is (the user decided).
 
-## Partnership details (confirmed Oct 2026)
+## Partnership details (confirmed Oct 2026, updated Dec 2026)
 
-- **Training:** twice a week, after school, on the partner school's own field. Days and times are agreed with the school.
-- **Coaches:** the school's coach and a new coach, both paid per session (Nov 2026 briefing).
-- **Tournaments:** the Nov 2026 briefing says about every two months. Whether the site says "every" or "around every" two months is still open; don't promise more than that.
+- **Training:** three times a week, 1.5 hours after school, on the partner school's own field. The planned days are Tuesday, Wednesday and Thursday, still to be confirmed with the school.
+- **Coaches:** a new coach with CAF licences, the school's coach and the school's assistant coach. The new coach and the assistant train the U12; the school's coach keeps the other teams and helps run the project.
+- **Tournaments:** every two months, with 6–8 schools: two groups, then semi-finals and a final, always on the same municipal field. Organised in consultation with the football association (that conversation is still to come).
 - **Kit:** every player gets a home and away kit plus the gear they need. The kit design is "City Life" (`brand/kits-city-life.png`): home is Cape Town yellow, away is Table Mountain green. The design shows an adidas logo; the user chose to keep it on the vision board.
-- **What we ask of the school:** permission for its pupils to take part, one contact teacher, and use of the school field two afternoons a week.
-- **Timing:** starts **March 2027** and runs until at least the end of the 2027 school year.
+- **What we ask of the school:** permission for the U10 and U12 boys to take part in selection day, use of the school field three afternoons a week, a lockable room for the equipment, and help reaching the parents.
+- **Timing:** starts in **term 2, from 6 April 2027**, and runs until at least the end of the 2027 school year. School terms 2027: 13 Jan – 19 Mar, 6 Apr – 25 Jun, 20 Jul – 22 Sep, 5 Oct – 8 Dec.
 - **Contact:** email `hello@sambastreet.charity` plus a WhatsApp number (shown on the vision board, not on the website).
 - The old site on `main` still says "Now looking for a partner school"; the `fundraising` branch replaces it.
 
@@ -124,7 +125,7 @@ Unsplash blocks scripted downloads from its website. Downloading straight from `
 ## Still open / to fill in
 
 - **Contact email:** `hello@sambastreet.charity` (set in `src/site.ts`). It is a free Google Workspace alias of the user's own mailbox, not a separate account.
-- **Partner school:** Nkazimlo Primary School. Training days and times are still to be agreed with the school.
+- **Partner school:** Nkazimlo Primary School. Training days and times are still to be agreed with the school (planned: Tuesday, Wednesday and Thursday).
 - **Real photos** of our own kids and team, to replace the stock photos.
 - **Team:** no names yet. The old About page had placeholder names, and it has been removed.
 - **Don't promise things the user hasn't confirmed.** Earlier drafts invented details: specific kit items (boots, shin guards), "kit to keep", "transport is on us", paying tournament entry fees, and selection "on enthusiasm and attitude". These were removed. Gear is now described generally, as "everything needed to play". Check with the user before adding specifics like these.

@@ -36,7 +36,7 @@ const overview = [
   { when: "2010", what: "The goal" },
   { when: "Nov 2026", what: "What we saw" },
   { when: "Dec 2026", what: "We are here", here: true },
-  { when: "Mar 2027", what: "First training" },
+  { when: "Apr 2027", what: "First training" },
   { when: "Every 2 months", what: "A tournament" },
   { when: "Dec 2027", what: "A full season" },
 ];
@@ -70,7 +70,13 @@ const observations = [
 
 // Weeks with training in a year, as 52 small blocks.
 const weeksNow = Array.from({ length: 52 }, (_, i) => i === 37 || i === 38);
-const weeksFromMarch = Array.from({ length: 52 }, (_, i) => i >= 9 && i <= 48);
+// From the second week of term 2 (week 15) to the end of term 4 (week 49),
+// without the school holidays (weeks 26–28 and 39).
+const holidayWeeks = [25, 26, 27, 38];
+const weeksFromApril = Array.from(
+  { length: 52 },
+  (_, i) => i >= 14 && i <= 48 && !holidayWeeks.includes(i),
+);
 ---
 
 <BaseLayout image={shareImage.src}>
@@ -199,7 +205,7 @@ const weeksFromMarch = Array.from({ length: 52 }, (_, i) => i >= 9 && i <= 48);
         <span class="here-tag">We are here</span>
       </div>
       <div class="body reveal">
-        <h2>To start in March, we need {euro(budget.total)} before selection day.</h2>
+        <h2>To start in April, we need {euro(budget.total)} before selection day.</h2>
         <p class="lead">
           Stichting Samba Street is registered in the Netherlands this month. This is what has to be
           there on the first day of training:
@@ -228,31 +234,36 @@ const weeksFromMarch = Array.from({ length: 52 }, (_, i) => i >= 9 && i <= 48);
       </div>
     </article>
 
-    <!-- March 2027 and on: the plan -->
+    <!-- April 2027 and on: the plan -->
     <article class="item">
       <div class="when">
-        <p class="month">March 2027</p>
+        <p class="month">April 2027</p>
         <span class="label">Selection day, first training</span>
       </div>
       <div class="body reveal">
-        <h2>Selection day. Then training, twice a week.</h2>
+        <h2>Selection day. Then training, three times a week.</h2>
         <p class="lead">
-          Every boy from the under-10 and under-12 teams can take part in selection day. We form one
-          team of about 20. The school's coach and a new coach, both paid per session, train them
-          twice a week, the whole school year. Every session is logged: date, players, minutes and
-          drills.
+          Every boy in the under-10 or under-12 age group who wants to play can take part in
+          selection day. The best 20 form the school's under-12 team.
+        </p>
+        <p class="lead">
+          A new coach with CAF licences and the school's assistant coach train them three times a
+          week, 1.5 hours after school. The school's coach keeps coaching the other three teams and
+          helps run the project, from selection day to the tournaments. Every session is logged:
+          date, players, minutes and drills.
         </p>
         <p class="lead">
           All four teams get gear, the girls too: balls, cones, ladders, bibs, two small goals,
-          football boots and shirts.
+          football boots and shirts. The under-12s get theirs first.
         </p>
         <div class="weeks">
-          <p class="label">From March 2027: weeks with training</p>
+          <p class="label">From April 2027: weeks with training</p>
           <div class="strip" aria-hidden="true">
-            {weeksFromMarch.map((on) => <i class:list={{ on }} />)}
+            {weeksFromApril.map((on) => <i class:list={{ on }} />)}
           </div>
           <p class="weeks-cap">
-            <strong>Every school week.</strong> Twice a week, from March to the end of the school year.
+            <strong>Every school week.</strong> Three times a week, from April to the end of the school
+            year.
           </p>
         </div>
         <figure class="wide">
@@ -274,7 +285,8 @@ const weeksFromMarch = Array.from({ length: 52 }, (_, i) => i >= 9 && i <= 48);
       <div class="body reveal">
         <h2>A tournament of our own.</h2>
         <p class="lead">
-          So the kids actually get to play matches, instead of one knockout game a year.
+          So the kids actually get to play matches, not just one knockout game a year. Each
+          tournament has 6 to 8 schools. Six have already said yes.
         </p>
         <figure class="wide">
           <Image
@@ -294,7 +306,10 @@ const weeksFromMarch = Array.from({ length: 52 }, (_, i) => i >= 9 && i <= 48);
       </div>
       <div class="body reveal">
         <h2>One full season, logged session by session.</h2>
-        <p class="lead">At the end of the school year, you can see every session and every euro.</p>
+        <p class="lead">
+          At the end of the school year, you can see every session and every euro. Together with the
+          school, we look back on the year and plan for 2028.
+        </p>
       </div>
     </article>
 
@@ -370,7 +385,7 @@ const weeksFromMarch = Array.from({ length: 52 }, (_, i) => i >= 9 && i <= 48);
   <section class="give" id="donate">
     <div class="wrap give-inner">
       <div>
-        <h2>The season starts in March<span class="dot">.</span></h2>
+        <h2>The season starts in April<span class="dot">.</span></h2>
         <p class="sub">Help it start on time, and keep it going all year with a monthly gift.</p>
       </div>
       <DonateBox tone="dark" />
@@ -773,7 +788,7 @@ const weeksFromMarch = Array.from({ length: 52 }, (_, i) => i >= 9 && i <= 48);
   .weeks-cap {
     font-size: 1.2rem;
     line-height: 1.5;
-    max-width: 34em;
+    max-width: 36em;
   }
   .weeks-cap strong {
     font-weight: 500;

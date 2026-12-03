@@ -34,7 +34,7 @@ const income = byCategory(finances.transactions, "in").filter((c) => c.amount > 
       <div class="row">
         <h2>Budget 2027</h2>
         <div>
-          <p class="text">The whole season, from the first training in March to the end of the school year.</p>
+          <p class="text">The whole season, from the first training in April to the end of the school year.</p>
           <div class="spaced-sm"><BudgetBars total /></div>
         </div>
       </div>
@@ -42,7 +42,7 @@ const income = byCategory(finances.transactions, "in").filter((c) => c.amount > 
       <div class="row">
         <h2>The start budget</h2>
         <div>
-          <p class="text">What has to be there on the first day of training, in March 2027.</p>
+          <p class="text">What has to be there on the first day of training, in April 2027.</p>
           <table class="table">
             <tbody>
               {
@@ -137,7 +137,7 @@ const income = byCategory(finances.transactions, "in").filter((c) => c.amount > 
           <SeasonSquares />
           {
             sessions.length === 0 ? (
-              <p class="text muted spaced">The first session is in March 2027.</p>
+              <p class="text muted spaced">The first session is in April 2027.</p>
             ) : (
               <div class="scroll spaced">
                 <table class="table">
