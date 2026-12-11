@@ -5,7 +5,7 @@ export const CONTACT_EMAIL = "hello@sambastreet.charity";
 
 export const SITE_NAME = "Samba Street";
 export const SITE_DESCRIPTION =
-  "Samba Street is a football academy at Nkazimlo Primary School in Khayelitsha, Cape Town: training three times a week, gear for every team and tournaments. The season starts in April 2027.";
+  "Samba Street is a football academy at Nkazimlo Primary School in Khayelitsha, Cape Town: training three times a week, training equipment for every team and tournaments. The season starts in April 2027.";
 
 // ---------- Stichting Samba Street ----------
 // Fill these in once the foundation is registered (December 2026).
@@ -34,11 +34,11 @@ export const DONATE_LINKS: Record<"monthly" | "once", Record<string, string>> = 
 // What has to be there on the first day of training, in euros.
 // Leave an amount at null until it's known: the site shows €XX.
 export const START_BUDGET: { item: string; amount: number | null }[] = [
-  { item: "Football boots", amount: null },
-  { item: "Balls", amount: null },
-  { item: "Cones, ladders and bibs", amount: null },
-  { item: "Two small goals", amount: null },
-  { item: "Shirts", amount: null },
+  { item: "Football boots", amount: 400 },
+  { item: "Balls", amount: 250 },
+  { item: "Cones, ladders and bibs", amount: 200 },
+  { item: "Two small goals", amount: 200 },
+  { item: "Shirts", amount: 450 },
 ];
 
 // ---------- The monthly budget ----------

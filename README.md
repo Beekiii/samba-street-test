@@ -76,7 +76,7 @@ The stage is `A`, `B`, `semi 1`, `semi 2` or `final`. Fill in `winner` only when
 The new site is on the branch `fundraising`, and online for testing at **https://test.sambastreet.charity** (hidden from search engines). The live site on sambastreet.charity is still the old one, from `main`. Once Stichting Samba Street is registered:
 
 1. Fill in `FOUNDATION` in `src/site.ts`: KvK number, RSIN, IBAN, address and board. Set `anbi: true` only once the Belastingdienst has granted ANBI status.
-2. Fill in the payment links in `DONATE_LINKS`, and the amounts in `START_BUDGET`. Check that the amounts in `MONTHLY_BUDGET` are still right.
+2. Fill in the payment links in `DONATE_LINKS`. Check that the amounts in `START_BUDGET` and `MONTHLY_BUDGET` are still right.
 3. Check everything on the test site.
 4. Merge `fundraising` into `main` and push. The site on sambastreet.charity updates within a few minutes.
 5. Afterwards, delete the test repo and the `test` DNS record (see below), so nobody else can take over that address.
@@ -186,6 +186,6 @@ The site is live at **https://sambastreet.charity**, hosted for free on GitHub P
 
 ## Still to fill in
 
-- Foundation details, payment links and start budget amounts (see [Going live after the registration](#going-live-after-the-registration))
+- Foundation details and payment links (see [Going live after the registration](#going-live-after-the-registration))
 - Training days and times at Nkazimlo Primary School (agreed with the school)
 - Our own photos, to replace the placeholders
