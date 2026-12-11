@@ -41,17 +41,25 @@ export const START_BUDGET: { item: string; amount: number | null }[] = [
   { item: "Shirts", amount: null },
 ];
 
-// ---------- Budget 2027 ----------
-// The whole season, in euros, shown as bars on the homepage and on Where it goes.
-// Leave an amount at null until it's known: the site shows €XX.
-// placeholderShare (percent) only sets the bar lengths while amounts are missing;
-// once every amount is filled in, the bars are worked out from the amounts.
-export const BUDGET_2027: { item: string; amount: number | null; placeholderShare: number }[] = [
-  { item: "Coaches", amount: null, placeholderShare: 46 },
-  { item: "Balls, cones, ladders, bibs, goals", amount: null, placeholderShare: 18 },
-  { item: "Football boots and shirts", amount: null, placeholderShare: 22 },
-  { item: "Tournaments", amount: null, placeholderShare: 9 },
-  { item: "Coach licences", amount: null, placeholderShare: 5 },
+// ---------- The monthly budget ----------
+// What the season costs per month in 2027, in euros. Shown on the homepage and on Where it goes
+// as one bar, split by each cost's share of the total.
+export const MONTHLY_BUDGET: { item: string; amount: number; what: string }[] = [
+  {
+    item: "Head coach",
+    amount: 210,
+    what: "Trains the under-12s three times a week, 1.5\u00a0hours after school.",
+  },
+  {
+    item: "Tournaments",
+    amount: 90,
+    what: "Every two months, with 6 to 8 schools.",
+  },
+  {
+    item: "Food and drinks",
+    amount: 100,
+    what: "Many kids come to school hungry and get only one meal a day, sometimes\u00a0none.",
+  },
 ];
 
 // ---------- The season ----------

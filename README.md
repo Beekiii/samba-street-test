@@ -2,7 +2,7 @@
 
 Website for Stichting Samba Street, a football academy at Nkazimlo Primary School in Khayelitsha, Cape Town. Built with [Astro](https://astro.build) as a static site.
 
-The homepage tells one story along a timeline: what we saw (November 2026), where we are now (December 2026, with the start budget and a donate button), the plan from April 2027, and how to follow the season. Other pages: Donate, Where it goes (every euro and every session), About the foundation, and the Journal.
+The homepage tells one story along a timeline: what we saw (November 2026), where we are now (December 2026, with the start budget and a donate button), the plan from April 2027, and how to follow the season. Other pages: Donate, Where it goes (what the season costs, and every session), About the foundation, and the Journal.
 
 ## Run it locally
 
@@ -20,9 +20,9 @@ npm run preview  # preview the built site
 | Foundation details (KvK, RSIN, IBAN, address, board, ANBI) | `FOUNDATION` in `src/site.ts` |
 | Payment links behind the donate buttons | `DONATE_LINKS` in `src/site.ts` |
 | Start budget (the amounts on the homepage and Where it goes) | `START_BUDGET` in `src/site.ts` |
-| Budget 2027 (the bars on the homepage and Where it goes) | `BUDGET_2027` in `src/site.ts` |
+| Monthly budget (the split bar on the homepage and Where it goes) | `MONTHLY_BUDGET` in `src/site.ts` |
 | The season: first session, training days, school terms and holidays (the squares and the training weeks on the homepage) | `SEASON` in `src/site.ts` |
-| Money in and out, shown on the site | `data/finances.csv` |
+| Donations, for the "raised" counter | `data/finances.csv` |
 | Training log, shown on the site | `data/sessions.csv` |
 | Contact email, site description | `src/site.ts` |
 | Colors and font | top of `src/styles/global.css` |
@@ -45,19 +45,19 @@ Every donate button leads to `/donate/`. There, people choose monthly or once an
 
 ## Money and sessions on the site
 
-The numbers on the homepage and on Where it goes come from two files, read when the site is built:
+The "raised" counter and the season squares come from two files, read when the site is built:
 
-- `data/finances.csv`: columns `date,type,amount,category,description`, like the private dashboard. `type` is `in` or `out`, and the categories are in `src/dashboard/config.ts`. Money out is listed line by line on the site. Money in only shows as a total per category, so no donor's name ever appears.
+- `data/finances.csv`: columns `date,type,amount,category,description`, like the private dashboard. The site only shows the total raised and the number of donations (rows with type `in`). Spending isn't shown, so leave it out. This file is public on GitHub: never write donors' names in it.
 - `data/sessions.csv`: columns `date,players,minutes,drills`, one row per training session. Each session fills a square. Write the number of players, never names.
 
-A mistake in either file (for example a date the site can't read) stops the build, so wrong numbers never go online; the old version stays up until it's fixed. The private dashboard still reads the Google Sheet. Copy new rows into `data/finances.csv` to show them on the site.
+A mistake in either file (for example a date the site can't read) stops the build, so wrong numbers never go online; the old version stays up until it's fixed. The private dashboard still reads the Google Sheet. Add new donations to `data/finances.csv` to count them on the site.
 
 ## Going live after the registration
 
 The new site is on the branch `fundraising`, and online for testing at **https://test.sambastreet.charity** (hidden from search engines). The live site on sambastreet.charity is still the old one, from `main`. Once Stichting Samba Street is registered:
 
 1. Fill in `FOUNDATION` in `src/site.ts`: KvK number, RSIN, IBAN, address and board. Set `anbi: true` only once the Belastingdienst has granted ANBI status.
-2. Fill in the payment links in `DONATE_LINKS`, and the amounts in `START_BUDGET` and `BUDGET_2027`. The bars then follow the real amounts (until then they use the proportions from the design, `placeholderShare`).
+2. Fill in the payment links in `DONATE_LINKS`, and the amounts in `START_BUDGET`. Check that the amounts in `MONTHLY_BUDGET` are still right.
 3. Check everything on the test site.
 4. Merge `fundraising` into `main` and push. The site on sambastreet.charity updates within a few minutes.
 5. Afterwards, delete the test repo and the `test` DNS record (see below), so nobody else can take over that address.

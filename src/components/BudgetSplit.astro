@@ -1,0 +1,78 @@
+---
+// The monthly budget as one bar, split by each cost's share. Amounts and texts are in src/site.ts.
+import { monthlyBudget, euro } from "../transparency";
+
+const { items } = monthlyBudget();
+---
+
+<ul class="split">
+  {
+    items.map((i) => (
+      <li style={`--share: ${i.percent}`}>
+        <span class="part" aria-hidden="true" />
+        <p class="amt num">{euro(i.amount)}</p>
+        <h3>{i.item}</h3>
+        <p class="what">{i.what}</p>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  /* Each column is as wide as its share, so every text sits under its own part of the bar. */
+  .split {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    flex: var(--share) 1 0;
+    min-width: 0;
+  }
+  .part {
+    display: block;
+    height: 14px;
+    margin-bottom: 22px;
+    background: var(--accent);
+  }
+  .amt {
+    font-size: clamp(1.9rem, 4.4vw, 3.2rem);
+    font-weight: 500;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+  }
+  h3 {
+    margin-top: 12px;
+    font-size: 1.15rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .what {
+    max-width: 20em;
+    margin-top: 4px;
+    padding-right: 16px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  /* Phones: the costs under each other, each with its own part of the bar. */
+  @media (max-width: 719px) {
+    .split {
+      display: grid;
+      gap: 32px;
+    }
+    .part {
+      width: calc(var(--share) * 1%);
+      height: 10px;
+      margin-bottom: 14px;
+    }
+    h3 {
+      margin-top: 6px;
+    }
+    .what {
+      max-width: none;
+      padding: 0;
+    }
+  }
+</style>

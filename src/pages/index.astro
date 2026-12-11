@@ -5,11 +5,11 @@ import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import DonateBox from "../components/DonateBox.astro";
 import SeasonSquares from "../components/SeasonSquares.astro";
-import BudgetBars from "../components/BudgetBars.astro";
+import BudgetSplit from "../components/BudgetSplit.astro";
 import TournamentBracket from "../components/TournamentBracket.astro";
 import { CONTACT_EMAIL } from "../site";
 import { getPublishedPosts, postUrl, formatDate, isoDate } from "../journal";
-import { startBudget, publicFinances, loadSessions, goal, euro, trainingWeeks, seasonTerms } from "../transparency";
+import { startBudget, monthlyBudget, loadSessions, goal, euro, trainingWeeks, seasonTerms } from "../transparency";
 import { money } from "../dashboard/finances";
 
 import hero from "../assets/site/hero.jpg";
@@ -22,7 +22,7 @@ import tournament from "../assets/site/tournament.jpg";
 
 // Numbers from src/site.ts and the CSV files in data/.
 const budget = startBudget();
-const finances = await publicFinances();
+const monthly = monthlyBudget();
 const sessions = loadSessions();
 // The whole season: sessions planned and held, for the counter above the squares.
 const season = seasonTerms(sessions).reduce(
@@ -71,6 +71,10 @@ const observations = [
   {
     title: "Sessions cancelled",
     text: "Training often doesn't happen, because there aren't enough coaches.",
+  },
+  {
+    title: "One meal a day, sometimes none",
+    text: "Many kids come to school on an empty stomach.",
   },
 ];
 
@@ -335,8 +339,8 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
       <div class="body reveal">
         <h2>One full season, logged session by session.</h2>
         <p class="lead">
-          At the end of the school year, you can see every session and every euro. Together with the
-          school, we look back on the year and plan for 2028.
+          At the end of the school year, you can see every session that was held. Together with
+          the school, we look back on the year and plan for 2028.
         </p>
       </div>
     </article>
@@ -391,29 +395,15 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
       )
     }
 
-    <!-- Where it goes: budget 2027 as bars, then money in and out -->
+    <!-- Where it goes: what the season costs per month -->
     <section class="block" aria-labelledby="budget-title">
       <p class="label">Where it goes</p>
       <div class="reveal">
-        <h2 id="budget-title">Budget 2027. Every euro in and out is public.</h2>
+        <h2 id="budget-title">{euro(monthly.total)} a month keeps the season going.</h2>
+        <p class="lead">This is how it's divided, every month of the season.</p>
         <div class="budget">
-          <BudgetBars />
+          <BudgetSplit />
         </div>
-        <div class="inout">
-          <div>
-            <p class="label">Money in</p>
-            <p class="big num">{money(finances.moneyIn)}</p>
-          </div>
-          <div>
-            <p class="label">Money out</p>
-            <p class="big num">{money(finances.moneyOut)}</p>
-          </div>
-          <div>
-            <p class="label">Sessions held</p>
-            <p class="big num">{sessions.length}</p>
-          </div>
-        </div>
-        <a class="btn-line more" href="/where-it-goes/">Every session and every euro →</a>
       </div>
     </section>
   </main>
@@ -751,6 +741,10 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     .facts {
       grid-template-columns: 1fr 1fr;
     }
+    /* An odd one out at the end gets the full width. */
+    .facts p:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
   }
   .facts p {
     padding: 20px 0;
@@ -908,23 +902,6 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
   .block .lead {
     margin-top: 20px;
   }
-  .inout {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0 24px;
-    margin-top: 56px;
-  }
-  .inout > div {
-    border-top: 1px solid var(--text);
-    padding-top: 16px;
-  }
-  .inout .big {
-    margin-top: 6px;
-    font-size: clamp(1.9rem, 4.4vw, 3.2rem);
-    font-weight: 500;
-    letter-spacing: -0.04em;
-    line-height: 1.05;
-  }
   .more {
     margin-top: 40px;
   }
@@ -964,12 +941,9 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     color: var(--accent);
   }
 
-  /* Where it goes: the budget bars, then money in and out. */
+  /* Where it goes: the monthly budget. */
   .budget {
-    margin-top: 48px;
-  }
-  .budget + .inout {
-    margin-top: 72px;
+    margin-top: 52px;
   }
 
   /* ---------- Donate ---------- */
@@ -1100,13 +1074,6 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
       grid-row: var(--phone-row);
       grid-column: var(--phone-start) / span var(--span);
       margin-bottom: 8px;
-    }
-    .inout {
-      grid-template-columns: 1fr 1fr;
-      gap: 24px;
-    }
-    .inout > div:last-child {
-      grid-column: 1 / -1;
     }
     .give-inner {
       padding: 88px 0;

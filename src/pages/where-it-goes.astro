@@ -3,39 +3,36 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SeasonSquares from "../components/SeasonSquares.astro";
-import BudgetBars from "../components/BudgetBars.astro";
-import { startBudget, publicFinances, loadSessions, euro } from "../transparency";
-import { money, dayLabel, byCategory } from "../dashboard/finances";
+import BudgetSplit from "../components/BudgetSplit.astro";
+import { startBudget, monthlyBudget, loadSessions, euro } from "../transparency";
+import { dayLabel } from "../dashboard/finances";
 import "../styles/page.css";
 
 const budget = startBudget();
-const finances = await publicFinances();
+const monthly = monthlyBudget();
 const sessions = loadSessions();
-
-// Spending is listed line by line. Money in only as totals per category,
-// so no donor's name or gift ever shows up on the site.
-const spending = finances.transactions.filter((t) => t.type === "out").reverse();
-const income = byCategory(finances.transactions, "in").filter((c) => c.amount > 0);
 ---
 
 <BaseLayout
   title="Where it goes – Samba Street"
-  description="Every euro in and out, and every training session of Samba Street's season at Nkazimlo Primary School in Khayelitsha, Cape Town."
+  description="What Samba Street's season at Nkazimlo Primary School in Khayelitsha, Cape Town costs, and a log of every training session."
 >
   <SiteHeader current="where" />
 
   <main class="wrap">
     <section class="page-head">
       <h1>Where it goes<span class="dot">.</span></h1>
-      <p class="lead">Every euro in and out, and every session of the season.</p>
+      <p class="lead">What the season costs, and every session we hold.</p>
     </section>
 
     <section class="rows">
       <div class="row">
         <h2>Budget 2027</h2>
         <div>
-          <p class="text">The whole season, from the first training in April to the end of the school year.</p>
-          <div class="spaced-sm"><BudgetBars total /></div>
+          <p class="text">
+            {euro(monthly.total)} a month, from the first training in April to the end of the school year.
+          </p>
+          <div class="spaced"><BudgetSplit /></div>
         </div>
       </div>
 
@@ -59,72 +56,6 @@ const income = byCategory(finances.transactions, "in").filter((c) => c.amount > 
               </tr>
             </tbody>
           </table>
-        </div>
-      </div>
-
-      <div class="row">
-        <h2>Money in and out</h2>
-        <div>
-          <div class="figures">
-            <div>
-              <p class="label">Money in</p>
-              <p class="big">{money(finances.moneyIn)}</p>
-            </div>
-            <div>
-              <p class="label">Money out</p>
-              <p class="big">{money(finances.moneyOut)}</p>
-            </div>
-            <div>
-              <p class="label">Balance</p>
-              <p class="big">{money(finances.balance)}</p>
-            </div>
-          </div>
-          {
-            finances.transactions.length === 0 ? (
-              <p class="text muted spaced">No money in or out yet.</p>
-            ) : (
-              <>
-                {spending.length > 0 && (
-                  <div class="scroll spaced">
-                    <table class="table">
-                      <caption class="label">Money out</caption>
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th>What</th>
-                          <th>For</th>
-                          <th class="amt">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {spending.map((t) => (
-                          <tr>
-                            <td class="nowrap">{dayLabel(t.date)}</td>
-                            <td>{t.description}</td>
-                            <td>{t.category}</td>
-                            <td class="amt">{money(t.amount, true)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                {income.length > 0 && (
-                  <table class="table spaced">
-                    <caption class="label">Money in</caption>
-                    <tbody>
-                      {income.map((c) => (
-                        <tr>
-                          <td>{c.name}s</td>
-                          <td class="amt">{money(c.amount, true)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </>
-            )
-          }
         </div>
       </div>
 
@@ -176,10 +107,6 @@ const income = byCategory(finances.transactions, "in").filter((c) => c.amount > 
 <style>
   .spaced {
     margin-top: 32px;
-  }
-  .spaced-sm {
-    margin-top: 16px;
-    max-width: 760px;
   }
   caption {
     text-align: left;

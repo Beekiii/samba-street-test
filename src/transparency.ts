@@ -1,11 +1,11 @@
-// The public numbers on the website: the start budget, money in and out, and the
-// session log. They are read from the CSV files in data/ while the site is built,
-// so a change to those files goes online with the next deploy.
+// The public numbers on the website: the start budget, the monthly budget, the money raised
+// and the session log. Donations and sessions are read from the CSV files in data/ while the
+// site is built, so a change to those files goes online with the next deploy.
 // A mistake in one of the files stops the build, so wrong numbers never go online.
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadFinances, totals, parseCsv, parseDate, money, monthLabel } from "./dashboard/finances";
-import { START_BUDGET, BUDGET_2027, SEASON } from "./site";
+import { START_BUDGET, MONTHLY_BUDGET, SEASON } from "./site";
 
 const FINANCES_FILE = "data/finances.csv";
 const SESSIONS_FILE = "data/sessions.csv";
@@ -20,22 +20,17 @@ export function startBudget() {
   return { items: START_BUDGET, total };
 }
 
-/** Budget 2027 with each item's share of the total, for the bars. */
-export function budget2027() {
-  const complete = BUDGET_2027.every((i) => i.amount !== null);
-  const total = complete ? BUDGET_2027.reduce((n, i) => n + (i.amount ?? 0), 0) : null;
-  const items = BUDGET_2027.map((i) => ({
-    item: i.item,
-    amount: i.amount,
-    percent: complete ? (total ? ((i.amount ?? 0) / total) * 100 : 0) : i.placeholderShare,
-  }));
+/** The monthly budget with each cost's share of the total, for the bar. */
+export function monthlyBudget() {
+  const total = MONTHLY_BUDGET.reduce((n, i) => n + i.amount, 0);
+  const items = MONTHLY_BUDGET.map((i) => ({ ...i, percent: (i.amount / total) * 100 }));
   return { items, total };
 }
 
 /** Money raised against the start budget, for the progress bar. */
 export async function goal() {
   const { total } = startBudget();
-  const { moneyIn, donations } = await publicFinances();
+  const { moneyIn, donations } = await donationTotals();
   return {
     raised: moneyIn,
     total,
@@ -45,15 +40,15 @@ export async function goal() {
   };
 }
 
-/** Every transaction in data/finances.csv, plus the totals. */
-export async function publicFinances() {
+/** The totals of data/finances.csv. Only the amount raised and the number of donations are shown. */
+async function donationTotals() {
   const { transactions, problems, error } = await loadFinances(FINANCES_FILE);
   if (error) throw new Error(`${FINANCES_FILE}: ${error}`);
   if (problems.length) {
     const p = problems[0];
     throw new Error(`${FINANCES_FILE}, row ${p.row}: ${p.message}`);
   }
-  return { transactions, ...totals(transactions) };
+  return totals(transactions);
 }
 
 export type Session = { date: string; players: number | null; minutes: number | null; drills: string };
