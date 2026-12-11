@@ -1,0 +1,285 @@
+---
+// The wall chart of one tournament: two groups, semi-finals and a final. Empty until
+// there are games in data/games.csv; names and scores are then filled in "by pen".
+import type { Tournament } from "../tournaments";
+
+interface Props {
+  tournament: Tournament;
+}
+
+const { tournament: t } = Astro.props;
+const [semi1, semi2] = t.semis;
+// Who plays the semi-finals, shown until the schools are known.
+const places = [
+  ["Winner A", "Second B"],
+  ["Winner B", "Second A"],
+];
+const emptyRows = Array.from({ length: 4 }, () => ({ name: "", scores: ["", "", "", ""], points: null }));
+const groups = t.groups.map((g) => ({ name: g.name, rows: g.table.length ? g.table : emptyRows }));
+const knockouts = [
+  { title: "Semi-final 1", lines: semi1, places: places[0] },
+  { title: "Final", lines: t.final, places: ["", ""], final: true },
+  { title: "Semi-final 2", lines: semi2, places: places[1] },
+];
+---
+
+{
+  t.hasGames && (
+    <link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap" rel="stylesheet" />
+  )
+}
+<div class="chart">
+  <div class="head">
+    <p class="title">Samba Street<br />wall chart {t.year}</p>
+    <p class="date">{t.day} {t.month}</p>
+  </div>
+
+  <div class="groups">
+    {
+      groups.map((g) => (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Group {g.name}</th>
+              {g.rows.map((_, i) => (
+                <th scope="col" class="small">
+                  {i + 1}
+                </th>
+              ))}
+              <th scope="col" class="small">
+                Pts
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {g.rows.map((row, i) => (
+              <tr>
+                <td class="school">
+                  <div>
+                    <span class="no">{i + 1}</span>
+                    {row.name ? <span class="pen">{row.name}</span> : <span class="blank" />}
+                  </div>
+                </td>
+                {row.scores.map((score, j) => (
+                  <td class:list={["pen", { own: i === j }]}>{score}</td>
+                ))}
+                <td class="pen points">{row.points}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))
+    }
+  </div>
+
+  <div class="knockouts">
+    {
+      knockouts.map((k) => (
+        <div class:list={{ final: k.final }}>
+          {k.final && (
+            <svg viewBox="0 0 60 64" aria-hidden="true">
+              <path d="M17 6h26v16c0 9-5 15-13 15S17 31 17 22zM17 11H8c0 10 3 15 10 16M43 11h9c0 10-3 15-10 16M30 37v11M24 48h12l2 8H22z" />
+            </svg>
+          )}
+          <p class="stage">{k.title}</p>
+          {[0, 1].map((i) => (
+            <p class="line">
+              {k.lines ? <span class="pen">{k.lines[i].name}</span> : <span class="place">{k.places[i]}</span>}
+              <span class="pen">{k.lines?.[i].goals}</span>
+            </p>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .chart {
+    --paper: #fffdf8;
+    --line: #b9b3a5;
+    border: 1px solid var(--text);
+    background: var(--paper);
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    background: var(--accent);
+    color: #fff;
+  }
+  .title {
+    padding: 18px 22px;
+    font-size: 1.35rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .date {
+    margin: 0 22px -1px 0;
+    padding: 10px 20px 11px;
+    background: var(--paper);
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .groups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    padding: 28px 22px 10px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    align-self: start;
+  }
+  th {
+    padding: 0 0 8px;
+    text-align: left;
+    font-size: 1.1rem;
+    font-weight: 500;
+  }
+  th:first-child {
+    width: 40%;
+  }
+  .small {
+    text-align: center;
+    vertical-align: bottom;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  td {
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--rule);
+    text-align: center;
+    white-space: nowrap;
+  }
+  /* Long school names wrap onto a second line. */
+  .school div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 4px 4px 10px;
+    text-align: left;
+    white-space: normal;
+  }
+  .school .pen {
+    min-width: 0;
+    line-height: 0.92;
+    overflow-wrap: anywhere;
+  }
+  .no {
+    flex: none;
+    width: 0.7em;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .blank {
+    width: 70%;
+    margin-top: 14px;
+    border-bottom: 1px dotted var(--line);
+  }
+  .own {
+    background: repeating-linear-gradient(135deg, #e6e2d8 0 2px, transparent 2px 6px);
+  }
+  .points {
+    background: #f5f1e6;
+  }
+  .pen {
+    font-family: "Gochi Hand", var(--font);
+    font-size: 1.36rem;
+    line-height: 1;
+    color: #14539a;
+  }
+
+  .knockouts {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr 1fr;
+    gap: 28px;
+    align-items: end;
+    padding: 22px 22px 28px;
+  }
+  .stage {
+    margin-bottom: 4px;
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+  .line {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    height: 42px;
+    padding: 0 4px 5px;
+    border-bottom: 1px solid var(--line);
+    line-height: 1;
+  }
+  .place {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .final {
+    padding: 16px 20px 22px;
+    background: var(--sun);
+  }
+  .final svg {
+    display: block;
+    width: 52px;
+    margin: 0 auto;
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .final .stage {
+    margin: 2px 0 0;
+    text-align: center;
+    font-size: 1.2rem;
+  }
+  .final .line {
+    border-color: var(--text);
+  }
+  .final .pen {
+    font-size: 1.6rem;
+    color: #0f3f78;
+  }
+
+  /* Narrow columns: slightly smaller handwriting, so a score fits its box. */
+  @media (max-width: 899px) {
+    .pen {
+      font-size: 1.15rem;
+    }
+  }
+  /* Phones: the groups under each other, the final under the semi-finals. */
+  @media (max-width: 719px) {
+    .title {
+      padding: 14px;
+      font-size: 1.2rem;
+    }
+    .date {
+      margin-right: 14px;
+      padding: 8px 14px;
+    }
+    .groups {
+      grid-template-columns: 1fr;
+      gap: 24px;
+      padding: 20px 14px 6px;
+    }
+    .school div {
+      padding-left: 6px;
+      gap: 6px;
+    }
+    .knockouts {
+      grid-template-columns: 1fr 1fr;
+      gap: 20px 16px;
+      padding: 18px 14px 20px;
+    }
+    .final {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+</style>

@@ -6,7 +6,7 @@ import SiteFooter from "../components/SiteFooter.astro";
 import DonateBox from "../components/DonateBox.astro";
 import SeasonSquares from "../components/SeasonSquares.astro";
 import BudgetSplit from "../components/BudgetSplit.astro";
-import TournamentBracket from "../components/TournamentBracket.astro";
+import Tournaments from "../components/Tournaments.astro";
 import { CONTACT_EMAIL } from "../site";
 import { getPublishedPosts, postUrl, formatDate, isoDate } from "../journal";
 import { startBudget, monthlyBudget, loadSessions, goal, euro, trainingWeeks, seasonTerms } from "../transparency";
@@ -308,7 +308,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
       </div>
     </article>
 
-    <article class="item">
+    <article class="item" id="tournaments">
       <div class="when">
         <p class="month">Every two months</p>
         <span class="label">Tournaments</span>
@@ -319,7 +319,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
           So the kids get to play matches regularly, not just one tournament a year. Every two
           months, there's a tournament with 6 to 8 schools. Seven are already on board.
         </p>
-        <TournamentBracket />
+        <Tournaments />
         <figure class="wide">
           <Image
             src={tournament}

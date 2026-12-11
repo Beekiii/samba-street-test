@@ -22,6 +22,8 @@ npm run preview  # preview the built site
 | Start budget (the amounts on the homepage and Where it goes) | `START_BUDGET` in `src/site.ts` |
 | Monthly budget (the split bar on the homepage and Where it goes) | `MONTHLY_BUDGET` in `src/site.ts` |
 | The season: first session, training days, school terms and holidays (the squares and the training weeks on the homepage) | `SEASON` in `src/site.ts` |
+| Tournament dates and schools | `TOURNAMENTS` and `SCHOOLS` in `src/site.ts` |
+| Tournament games and results | `data/games.csv` |
 | Donations, for the "raised" counter | `data/finances.csv` |
 | Training log, shown on the site | `data/sessions.csv` |
 | Contact email, site description | `src/site.ts` |
@@ -51,6 +53,23 @@ The "raised" counter and the season squares come from two files, read when the s
 - `data/sessions.csv`: columns `date,players,minutes,drills`, one row per training session. Each session fills a square. Write the number of players, never names.
 
 A mistake in either file (for example a date the site can't read) stops the build, so wrong numbers never go online; the old version stays up until it's fixed. The private dashboard still reads the Google Sheet. Add new donations to `data/finances.csv` to count them on the site.
+
+## Tournaments
+
+The homepage shows a ticket per tournament. Clicking the ticket of the next or a played tournament opens its wall chart.
+
+- **Dates:** `TOURNAMENTS` in `src/site.ts`. Use `2027-06` while only the month is known, and `2027-06-19` once there is a date. The countdown then starts by itself. Set `confirmed: true` once the date is final; until then the ticket says "Provisional date".
+- **Schools:** `SCHOOLS` in `src/site.ts`, with a name, a shirt colour and a collar colour. Leave a name empty until that school agrees to be named.
+- **Games and results:** `data/games.csv`, one row per game. Only school names, never names of kids. Leave the goals empty for a game that hasn't been played: the school names then already show in the chart.
+
+```
+tournament,stage,home,away,home_goals,away_goals,winner
+1,A,Nkazimlo,School 2,2,0,
+1,semi 1,Nkazimlo,School 5,2,1,
+1,final,School 7,Nkazimlo,1,1,School 7
+```
+
+The stage is `A`, `B`, `semi 1`, `semi 2` or `final`. Fill in `winner` only when a semi-final or final was decided on penalties. The points are counted automatically (3 for a win, 1 for a draw). Once the final has a winner, the ticket turns green, its stub tears off, and the next tournament turns yellow. A mistake in the file, such as a misspelled school, stops the build.
 
 ## Going live after the registration
 

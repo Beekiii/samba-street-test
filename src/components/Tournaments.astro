@@ -1,0 +1,345 @@
+---
+// The tournaments of the season: a ticket each, the schools as shirts, and a wall chart per
+// tournament that opens when its ticket is clicked. Once a tournament has been played, the
+// stub of its ticket is torn off and shows the winner.
+import WallChart from "./WallChart.astro";
+import { SCHOOLS, SCHOOL_PLACES } from "../site";
+import { tournaments } from "../tournaments";
+
+const all = tournaments();
+const charts = all.filter((t) => t.status !== "later");
+const open = Math.max(0, SCHOOL_PLACES - SCHOOLS.length);
+const shirt = "M15 4 L4.5 9.5 L8 20 L13 18.2 L13 44 L35 44 L35 18.2 L40 20 L43.5 9.5 L33 4 C31 9 17 9 15 4 Z";
+---
+
+<div class="tournaments" data-tournaments>
+  <ol class="tickets">
+    {
+      all.map((t) => {
+        const Tag = t.status === "later" ? "div" : "button";
+        const button =
+          t.status === "later"
+            ? {}
+            : { type: "button", "aria-expanded": "false", "aria-controls": `chart-${t.number}` };
+        return (
+          <li>
+            <Tag class:list={["ticket", t.status]} {...button}>
+              <span class="top">
+                <span class="no">Tournament {t.number}</span>
+                <span class="big">{t.day ?? t.monthShort}</span>
+                <span class="sub">{t.day ? t.month : t.year}</span>
+              </span>
+              <span class="stub">
+                {t.status === "played" && (
+                  <>
+                    <small>Winner</small>
+                    <strong>{t.winner}</strong>
+                  </>
+                )}
+                {t.status === "next" && (
+                  <>
+                    <small>{t.date && !t.confirmed ? "Provisional date" : "Next up"}</small>
+                    <strong data-date={t.date}>6–8 schools</strong>
+                  </>
+                )}
+                {t.status === "later" && (
+                  <>
+                    <small>Planned</small>
+                    <strong>6–8 schools</strong>
+                  </>
+                )}
+                {t.status !== "later" && (
+                  <span class="link">
+                    <span data-label>Open the chart</span> <span class="arrow" aria-hidden="true">↓</span>
+                  </span>
+                )}
+              </span>
+            </Tag>
+          </li>
+        );
+      })
+    }
+  </ol>
+
+  {
+    charts.map((t) => (
+      <div class="panel" id={`chart-${t.number}`}>
+        <WallChart tournament={t} />
+      </div>
+    ))
+  }
+
+  <div class="schools">
+    <p class="who">
+      <strong>Who's playing</strong>
+      {SCHOOLS.some((s) => !s.name) && "The names of the other schools follow."}
+    </p>
+    <ul class="shirts">
+      {
+        SCHOOLS.map((s, i) => (
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <path d={shirt} style={`fill: ${s.shirt ?? "#ddd7ca"}`} />
+              <path class="collar" d="M15 4 C17 9 31 9 33 4" style={`stroke: ${s.collar ?? "#b9b3a5"}`} />
+              <text x="24" y="33" style={`fill: ${s.collar ?? "#8a8578"}`}>
+                {i + 1}
+              </text>
+            </svg>
+            <span class:list={{ "visually-hidden": !s.name }}>{s.name || "Name to follow"}</span>
+          </li>
+        ))
+      }
+      {
+        Array.from({ length: open }, () => (
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <path class="free" d={shirt} />
+            </svg>
+            <span class="muted">Open</span>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-tournaments]").forEach((box) => {
+    // The days until the next tournament, counted on the visitor's own calendar.
+    box.querySelectorAll<HTMLElement>("[data-date]").forEach((el) => {
+      const [y, m, d] = el.dataset.date!.split("-").map(Number);
+      const now = new Date();
+      const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      const days = Math.round((Date.UTC(y, m - 1, d) - today) / 86400000);
+      el.textContent =
+        days > 1 ? `In ${days} days` : days === 1 ? "Tomorrow" : days === 0 ? "Today" : "Results follow";
+    });
+
+    // A ticket opens its wall chart, and closes the one that was open.
+    const tickets = [...box.querySelectorAll<HTMLButtonElement>("button.ticket")];
+    const show = (ticket: HTMLButtonElement, open: boolean) => {
+      ticket.setAttribute("aria-expanded", String(open));
+      ticket.querySelector("[data-label]")!.textContent = open ? "Close the chart" : "Open the chart";
+      const panel = document.getElementById(ticket.getAttribute("aria-controls")!)!;
+      panel.classList.toggle("open", open);
+      return panel;
+    };
+    tickets.forEach((ticket) =>
+      ticket.addEventListener("click", () => {
+        const opening = ticket.getAttribute("aria-expanded") !== "true";
+        tickets.forEach((t) => show(t, false));
+        if (!opening) return;
+        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        show(ticket, true).scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+      }),
+    );
+  });
+</script>
+
+<style>
+  .tournaments {
+    margin-top: 44px;
+  }
+  .tickets,
+  .shirts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tickets {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+
+  /* A ticket: the date on top, the stub under a perforated line with a notch on each side. */
+  .ticket {
+    --paper: #ebe6dc;
+    --notch: 9px;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #4b4a46;
+    font: inherit;
+    text-align: left;
+  }
+  .ticket span,
+  .ticket small,
+  .ticket strong {
+    display: block;
+  }
+  .ticket .top,
+  .ticket .stub {
+    --y: 100%;
+    padding: 18px;
+    background: var(--paper);
+    mask:
+      radial-gradient(circle var(--notch) at 0 var(--y), #0000 97%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% var(--y), #0000 97%, #000) right / 51% 100% no-repeat;
+  }
+  .ticket .top {
+    padding-bottom: 22px;
+  }
+  .ticket .stub {
+    --y: 0%;
+    position: relative;
+    flex: 1;
+    margin-top: -0.5px;
+  }
+  .stub::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 15px;
+    right: 15px;
+    border-top: 2px dashed var(--bg);
+  }
+  .no {
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .big {
+    margin: 34px 0 0 -4px;
+    font-size: 5.2rem;
+    font-weight: 500;
+    line-height: 0.86;
+    letter-spacing: -0.04em;
+  }
+  .sub {
+    margin-top: 12px;
+    font-size: 1.3rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+  }
+  .stub small {
+    font-size: 0.8125rem;
+    opacity: 0.8;
+  }
+  .stub strong {
+    font-size: 1.08rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .ticket .link {
+    display: inline-block;
+    margin-top: 14px;
+    border-bottom: 2px solid currentColor;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .ticket .link span {
+    display: inline-block;
+  }
+  button.ticket {
+    cursor: pointer;
+  }
+  .ticket[aria-expanded="true"] .arrow {
+    transform: rotate(180deg);
+  }
+  .next {
+    --paper: var(--sun);
+    color: #141414;
+  }
+  .next:hover {
+    --paper: #ffd426;
+  }
+  .played {
+    --paper: var(--accent);
+    color: #fff;
+  }
+  .played:hover {
+    --paper: #005f4b;
+  }
+  .played .stub {
+    transform: translate(5px, 9px) rotate(2.2deg);
+    transform-origin: 0 0;
+  }
+  .played .stub::before {
+    display: none;
+  }
+
+  .panel {
+    margin-top: 32px;
+    scroll-margin: 24px;
+  }
+  /* Without JavaScript the charts are simply always open. */
+  :global(.js) .panel:not(.open) {
+    display: none;
+  }
+
+  .schools {
+    margin-top: 48px;
+    padding-top: 16px;
+    border-top: 1px solid var(--text);
+  }
+  .who {
+    color: var(--muted);
+  }
+  .who strong {
+    margin-right: 8px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .shirts {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 14px;
+    margin-top: 24px;
+    text-align: center;
+    font-size: 0.875rem;
+  }
+  .shirts svg {
+    display: block;
+    width: 100%;
+    margin-bottom: 6px;
+  }
+  .shirts text {
+    font-size: 15px;
+    font-weight: 500;
+    text-anchor: middle;
+  }
+  .collar {
+    fill: none;
+    stroke-width: 2.4;
+  }
+  .free {
+    fill: none;
+    stroke: #b9b3a5;
+    stroke-width: 1.2;
+    stroke-dasharray: 3 3;
+  }
+  .muted {
+    color: var(--muted);
+  }
+
+  /* Phones: two tickets and four shirts next to each other. */
+  @media (max-width: 719px) {
+    .tickets {
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    /* Room for the torn-off stubs. */
+    .tickets:has(.played) {
+      row-gap: 30px;
+    }
+    .ticket .top,
+    .ticket .stub {
+      padding-left: 14px;
+      padding-right: 10px;
+    }
+    .big {
+      margin-top: 20px;
+      font-size: 4.2rem;
+    }
+    .shirts {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px 10px;
+    }
+  }
+</style>

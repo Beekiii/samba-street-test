@@ -79,3 +79,28 @@ export const SEASON = {
   // Public and school holidays from April to December. Only those on training days matter.
   holidays: ["2027-04-26", "2027-04-27", "2027-05-01", "2027-06-16", "2027-08-09", "2027-09-24", "2027-12-16"],
 };
+
+// ---------- Tournaments ----------
+// One ticket each on the homepage, in order. Use "2027-06" while only the month is known and
+// "2027-06-19" once there's a date. Set confirmed to true once the date is final: until then
+// the ticket says "Provisional date". Games and results go in data/games.csv.
+export const TOURNAMENTS: { date: string; confirmed: boolean }[] = [
+  { date: "2027-04-16", confirmed: false },
+  { date: "2027-06", confirmed: false },
+  { date: "2027-08", confirmed: false },
+  { date: "2027-10", confirmed: false },
+];
+
+// The schools on board, each with its shirt and collar colour. Leave a name empty until the
+// school agrees to be named: its shirt then only shows a number. Places still open (up to
+// SCHOOL_PLACES) show as a dotted shirt.
+export const SCHOOL_PLACES = 8;
+export const SCHOOLS: { name: string; shirt?: string; collar?: string }[] = [
+  { name: "Nkazimlo", shirt: "#f5c400", collar: "#004b3b" },
+  { name: "" },
+  { name: "" },
+  { name: "" },
+  { name: "" },
+  { name: "" },
+  { name: "" },
+];
