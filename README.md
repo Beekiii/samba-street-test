@@ -108,9 +108,10 @@ The new site is on the branch `fundraising`, and online for testing at **https:/
 
 1. Fill in `FOUNDATION` in `src/site.ts`: KvK number, RSIN, IBAN, address and board. Set `anbi: true` only once the Belastingdienst has granted ANBI status.
 2. Fill in the payment links in `DONATE_LINKS`. Check that the amounts in `START_BUDGET` and `MONTHLY_BUDGET` are still right.
-3. Check everything on the test site.
-4. Merge `fundraising` into `main` and push. The site on sambastreet.charity updates within a few minutes.
-5. Afterwards, delete the test repo and the `test` DNS record (see below), so nobody else can take over that address.
+3. Check that the first €100 in `data/finances.csv` has really been paid (it was promised in December 2026), and correct its date and description. Take the row out if it hasn't.
+4. Check everything on the test site.
+5. Merge `fundraising` into `main` and push. The site on sambastreet.charity updates within a few minutes.
+6. Afterwards, delete the test repo and the `test` DNS record (see below), so nobody else can take over that address.
 
 ### The test site
 
