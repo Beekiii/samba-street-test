@@ -71,7 +71,7 @@ The cover photo goes in `src/assets/site/` (JPG).
 
 ## The sticker album
 
-Every season has an album with 30 numbered places, on its own page (`/season-one/`). A place stays empty until it has a photo or a video. Then it becomes a sticker, and a click shows it big. The menu always links to the album of the current season.
+Every season has an album with 30 numbered places, on its own page (`/season-one/`). A place stays empty until it has a photo or a video. Then it becomes a sticker, and a click shows it big. People get there from the programme of that season on the homepage ("Open the sticker album").
 
 Fill it in with [Pages CMS](https://app.pagescms.org), like the Journal (this works once the new site is on `main`):
 

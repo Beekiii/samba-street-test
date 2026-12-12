@@ -7,9 +7,9 @@ import DonateBox from "../components/DonateBox.astro";
 import Programmes from "../components/Programmes.astro";
 import BudgetSplit from "../components/BudgetSplit.astro";
 import Tournaments from "../components/Tournaments.astro";
-import { CONTACT_EMAIL, SEASONS } from "../site";
+import { CONTACT_EMAIL, SEASONS, TOURNAMENTS } from "../site";
 import { getPublishedPosts, postUrl, formatDate, isoDate } from "../journal";
-import { startBudget, monthlyBudget, goal, euro, trainingWeeks, currentSeason } from "../transparency";
+import { startBudget, monthlyBudget, goal, euro, trainingWeeks, currentSeason, seasonYear } from "../transparency";
 import { money } from "../dashboard/finances";
 
 import hero from "../assets/site/hero.jpg";
@@ -25,6 +25,13 @@ const budget = startBudget();
 const monthly = monthlyBudget();
 const perPlayer = euro(monthly.total / currentSeason.players);
 const progress = await goal();
+
+// The months of this season's tournaments: "April – October 2027". In the narrow date column
+// it breaks after the dash.
+const tournamentDates = TOURNAMENTS.map((t) => t.date).filter((d) => d.startsWith(`${seasonYear(currentSeason)}-`));
+const monthName = (date: string) =>
+  new Date(`${date.slice(0, 7)}-01T00:00:00Z`).toLocaleString("en-GB", { month: "long", timeZone: "UTC" });
+const tournamentMonths = `${monthName(tournamentDates[0])} – ${monthName(tournamentDates[tournamentDates.length - 1])}\u00a0${seasonYear(currentSeason)}`;
 
 // Latest journal posts, shown once there are any.
 const posts = (await getPublishedPosts()).slice(0, 3);
@@ -282,16 +289,16 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
       <div class="body reveal">
         <h2>The New Wave<span class="dot">.</span></h2>
         <p class="lead">
-          Every boy in the under-10 or under-12 age group who wants to play can take part in the
+          Every boy in the <span class="nowrap">under-10</span> or <span class="nowrap">under-12</span> age group who wants to play can take part in the
           selection day. From there, 20 players will be selected to form Nkazimlo Primary School's
           <span class="nowrap">under-12</span> team.
         </p>
         <p class="lead">
           A new coach, licensed by the African football confederation (CAF), and the school's
-          assistant coach train the under-12s three times a week, for 1.5&nbsp;hours after school.
+          assistant coach train the <span class="nowrap">under-12s</span> three times a week, for 1.5&nbsp;hours after school.
         </p>
         <p class="lead">
-          The under-12s get football boots and shirts. All four teams, including the girls, get to
+          The <span class="nowrap">under-12s</span> get football boots and shirts. All four teams, including the girls, get to
           use the balls, cones, ladders, bibs and two small goals.
         </p>
         <div class="weeks">
@@ -319,8 +326,8 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
 
     <article class="item" id="tournaments">
       <div class="when">
-        <p class="month">Every two months</p>
-        <span class="label">Tournaments</span>
+        <p class="month">{tournamentMonths}</p>
+        <span class="label">Tournaments, every&nbsp;two&nbsp;months</span>
       </div>
       <div class="body reveal">
         <h2>The first whistle<span class="dot">.</span></h2>

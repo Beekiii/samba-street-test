@@ -1,8 +1,7 @@
 ---
-import { CONTACT_EMAIL } from "../site";
 import { SEASONS } from "../site";
 import { getPublishedPosts } from "../journal";
-import { seasonName, seasonUrl } from "../transparency";
+import { seasonName } from "../transparency";
 
 interface Props {
   /** White text over a photo (homepage hero, journal post). */
@@ -18,8 +17,8 @@ const hasPosts = (await getPublishedPosts()).length > 0;
 
 const links = [
   { href: "/#story", label: "Our story", key: "story" },
-  // The album of the current season.
-  { href: seasonUrl(SEASONS.length), label: seasonName(SEASONS.length), key: "season" },
+  // The current season, under "Follow every season." on the homepage.
+  { href: "/#seasons", label: seasonName(SEASONS.length), key: "season" },
   ...(hasPosts ? [{ href: "/journal/", label: "Journal", key: "journal" }] : []),
 ];
 ---
@@ -36,27 +35,11 @@ const links = [
         </a>
       ))
     }
-    <!-- Phones: the links fold into a menu. Works without JavaScript. -->
-    <details class="menu">
-      <summary>Menu</summary>
-      <div class="menu-panel">
-        {links.map((l) => <a href={l.href}>{l.label}</a>)}
-        <a href="/foundation/">About the foundation</a>
-        <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
-      </div>
-    </details>
     <a class="btn btn-sm" href="/donate/" aria-current={current === "donate" ? "page" : undefined}>
       Donate
     </a>
   </div>
 </nav>
-
-<script>
-  // Close the phone menu after choosing a link (needed for links within the same page).
-  document.querySelectorAll<HTMLAnchorElement>(".menu-panel a").forEach((a) =>
-    a.addEventListener("click", () => a.closest("details")?.removeAttribute("open")),
-  );
-</script>
 
 <style>
   .top {
@@ -110,56 +93,10 @@ const links = [
     border-bottom: 2px solid var(--sun);
   }
 
-  /* ---------- Phone menu ---------- */
-  .menu {
-    display: none;
-  }
-  .menu summary {
-    list-style: none;
-    cursor: pointer;
-    padding: 6px 0;
-  }
-  .menu summary::-webkit-details-marker {
-    display: none;
-  }
-  .overlay .menu summary {
-    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.4);
-  }
-  .menu[open] summary {
-    border-bottom: 2px solid var(--sun);
-    padding-bottom: 4px;
-  }
-  .menu-panel {
-    position: absolute;
-    top: calc(100% + 12px);
-    left: -16px;
-    right: -16px;
-    display: grid;
-    padding: 8px 16px 16px;
-    background: var(--bg);
-    color: var(--text);
-    border-bottom: 1px solid var(--rule);
-  }
-  .menu-panel a {
-    padding: 14px 0;
-    border-top: 1px solid var(--rule);
-    font-size: 1.25rem;
-    font-weight: 500;
-    letter-spacing: -0.015em;
-    text-decoration: none;
-  }
-  .menu-panel a:first-child {
-    border-top: 0;
-  }
+  /* Phones: only the logo and the donate button. */
   @media (max-width: 719px) {
-    .links {
-      gap: 20px;
-    }
     .top-link {
       display: none;
-    }
-    .menu {
-      display: block;
     }
   }
 </style>
