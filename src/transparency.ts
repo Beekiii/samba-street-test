@@ -35,8 +35,7 @@ export async function goal() {
     raised: moneyIn,
     total,
     percent: total ? Math.min(100, (moneyIn / total) * 100) : 0,
-    donations:
-      donations === 0 ? "No donations yet" : `${donations} donation${donations === 1 ? "" : "s"} so far`,
+    donations: donations === 0 ? "No donations yet" : `${donations} donation${donations === 1 ? "" : "s"}`,
   };
 }
 
