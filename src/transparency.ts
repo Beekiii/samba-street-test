@@ -5,7 +5,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadFinances, totals, parseCsv, parseDate, money, monthLabel } from "./dashboard/finances";
-import { START_BUDGET, MONTHLY_BUDGET, SEASON } from "./site";
+import { START_BUDGET, MONTHLY_BUDGET, SEASONS, type Season } from "./site";
 
 const FINANCES_FILE = "data/finances.csv";
 const SESSIONS_FILE = "data/sessions.csv";
@@ -77,7 +77,18 @@ export function loadSessions(): Session[] {
   return sessions.sort((a, b) => b.date.localeCompare(a.date));
 }
 
-// ---------- The season ----------
+// ---------- The seasons ----------
+/** The season that is being played or prepared: the last one in src/site.ts. */
+export const currentSeason = SEASONS[SEASONS.length - 1];
+/** The school year of a season, which its tournaments also belong to. */
+export const seasonYear = (season: Season) => Number(season.firstSession.slice(0, 4));
+
+const NUMBERS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+/** "Season one" for season 1. */
+export const seasonName = (number: number) => `Season ${NUMBERS[number - 1] ?? number}`;
+/** The page with the sticker album of a season: "/season-one/". */
+export const seasonUrl = (number: number) => `/${seasonName(number).toLowerCase().replace(" ", "-")}/`;
+
 // Dates are "YYYY-MM-DD" strings, handled in UTC so a time zone can't shift a day.
 const toDate = (s: string) => new Date(`${s}T00:00:00Z`);
 const toIso = (d: Date) => d.toISOString().slice(0, 10);
@@ -91,8 +102,8 @@ function isoWeek(d: Date) {
 }
 
 /** Every planned session: the training days within the school terms, without holidays. */
-export function plannedSessions(): string[] {
-  const { firstSession, trainingDays, terms, holidays } = SEASON;
+export function plannedSessions(season = currentSeason): string[] {
+  const { firstSession, trainingDays, terms, holidays } = season;
   const dates: string[] = [];
   const last = toDate(terms[terms.length - 1].to);
   for (const d = toDate(firstSession); d <= last; d.setUTCDate(d.getUTCDate() + 1)) {
@@ -109,9 +120,9 @@ export function trainingWeeks(): Set<number> {
 }
 
 /** One entry per school term: its planned sessions, the months they fall in, and the sessions held. */
-export function seasonTerms(sessions: Session[]) {
-  const planned = plannedSessions();
-  return SEASON.terms.map(({ name, from, to }) => {
+export function seasonTerms(sessions: Session[], season = currentSeason) {
+  const planned = plannedSessions(season);
+  return season.terms.map(({ name, from, to }) => {
     const days = planned.filter((day) => from <= day && day <= to);
     // The months under the squares: the session each month starts at, and how many it has.
     const months: { label: string; start: number; count: number }[] = [];

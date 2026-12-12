@@ -1,14 +1,23 @@
-# Pages CMS (https://app.pagescms.org): the browser editor for the Journal.
+# Pages CMS (https://app.pagescms.org): the browser editor for the Journal and the sticker album.
 # Every save is a commit to main, which puts the site online again in 1–2 minutes.
 # The fields must match the schema in src/content.config.ts.
 
+# Two photo folders. The first one is the default, so the Journal uses it without naming it.
+# `output` is the path written into the files, relative to src/content/<collection>/,
+# so Astro can find the photos and make smaller versions of them.
 media:
-  input: src/assets/journal
-  # Path written into the posts, relative to src/content/journal/,
-  # so Astro can find the photos and make smaller versions of them.
-  output: ../../assets/journal
-  extensions: [jpg, jpeg, png, webp]
-  rename: safe
+  - name: journal
+    label: Journal photos
+    input: src/assets/journal
+    output: ../../assets/journal
+    extensions: [jpg, jpeg, png, webp]
+    rename: safe
+  - name: album
+    label: Sticker album photos
+    input: src/assets/album
+    output: ../../assets/album
+    extensions: [jpg, jpeg, png, webp]
+    rename: safe
 
 content:
   - name: journal
@@ -56,3 +65,58 @@ content:
       - name: body
         label: Text
         type: rich-text
+
+  - name: album
+    label: Sticker album
+    type: collection
+    path: src/content/album
+    format: yaml
+    subfolders: false
+    filename: "season-{season}-{number}-{primary}.yml"
+    # The places are fixed, so they can only be filled in. README explains how to add a season.
+    operations:
+      create: false
+      delete: false
+      rename: false
+    view:
+      fields: [number, title, season, photo]
+      primary: title
+      sort: [number, season, title]
+      default:
+        sort: number
+        order: asc
+    fields:
+      - name: season
+        label: Season
+        type: number
+        readonly: true
+      - name: number
+        label: Number
+        type: number
+        readonly: true
+      - name: title
+        label: Name of the sticker
+        type: string
+        required: true
+      - name: wide
+        label: Wide sticker
+        description: Takes up two places. Every row of five has exactly one wide sticker, so leave this as it is.
+        type: boolean
+        readonly: true
+      - name: photo
+        label: Photo
+        description: Only kids whose parents gave written permission. With a video, this is the picture you see before it plays.
+        type: image
+        options:
+          media: album
+      - name: video
+        label: Video
+        description: The link to a YouTube video or Short. Leave empty if the sticker is a photo.
+        type: string
+      - name: date
+        label: Date
+        type: date
+      - name: text
+        label: Text
+        description: One or two sentences, shown when someone opens the sticker. Don't use names of kids.
+        type: text

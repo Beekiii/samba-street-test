@@ -1,0 +1,383 @@
+---
+// The sticker album of a season, for example /season-one/. The stickers are in
+// src/content/album/, the parts of the album in SEASONS in src/site.ts.
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Stickers from "../components/Stickers.astro";
+import { SEASONS, type Season } from "../site";
+import { getAlbum } from "../album";
+import { seasonName, seasonUrl, seasonYear } from "../transparency";
+
+export function getStaticPaths() {
+  return SEASONS.map((season, i) => ({
+    params: { season: seasonUrl(i + 1).slice(1, -1) },
+    props: { season, number: i + 1 },
+  }));
+}
+
+const { season, number } = Astro.props as { season: Season; number: number };
+const name = seasonName(number);
+const year = seasonYear(season);
+const stickers = await getAlbum(number);
+const filled = stickers.filter((s) => s.filled).length;
+const parts = season.album.map((part, i) => {
+  const end = season.album[i + 1]?.first ?? Infinity;
+  return { ...part, stickers: stickers.filter((s) => s.number >= part.first && s.number < end) };
+});
+const start = new Date(`${season.firstSession}T00:00:00Z`).toLocaleDateString("en-GB", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+---
+
+<BaseLayout
+  title={`${name}, the sticker album – Samba Street`}
+  description={`Photos and videos of ${name.toLowerCase()} at Nkazimlo Primary School in Khayelitsha, Cape Town, as a sticker album that fills up during ${year}.`}
+>
+  <SiteHeader current="season" plain />
+
+  <main>
+    <div class="wrap">
+      <header class="head">
+        <div>
+          <p class="season">{name} · {year}</p>
+          <h1>The sticker album<span class="dot">.</span></h1>
+          <p class="lead">
+            Every photo and video of the season gets its own place. {
+              filled > 1 ? "Click on one to see it big." : `The first ones go in from ${start}.`
+            }
+          </p>
+        </div>
+        <p class="count num">
+          {filled} <span>of {stickers.length} stickers</span>
+        </p>
+      </header>
+
+      {
+        parts.map((part) => (
+          <section>
+            <div class="part">
+              <h2>{part.name}</h2>
+              <p>{part.text}</p>
+            </div>
+            <Stickers stickers={part.stickers} open />
+          </section>
+        ))
+      }
+
+      <p class="ctas">
+        <a class="btn" href="/donate/">Donate</a>
+        <a class="btn-line" href="/">Back to the story</a>
+      </p>
+    </div>
+  </main>
+
+  <SiteFooter />
+
+  <dialog class="viewer" aria-label="Sticker">
+    <button type="button" class="close">Back to the album</button>
+    <button type="button" class="step" data-step="-1" aria-label="Previous sticker">←</button>
+    <figure>
+      <div class="media"></div>
+      <figcaption>
+        <b class="num"></b>
+        <strong></strong>
+        <time></time>
+        <p></p>
+      </figcaption>
+    </figure>
+    <button type="button" class="step" data-step="1" aria-label="Next sticker">→</button>
+  </dialog>
+</BaseLayout>
+
+<script>
+  // A click on a sticker shows it big. A video only loads from YouTube once its sticker is opened.
+  const viewer = document.querySelector<HTMLDialogElement>(".viewer")!;
+  const stickers = [...document.querySelectorAll<HTMLAnchorElement>("[data-sticker]")];
+  const media = viewer.querySelector<HTMLElement>(".media")!;
+  let at = 0;
+
+  const show = (index: number) => {
+    at = (index + stickers.length) % stickers.length;
+    const { sticker, title, date, text, photo, width, height, video, vertical } = stickers[at].dataset;
+    let ratio = Number(width) / Number(height);
+    if (video) {
+      ratio = vertical === undefined ? 16 / 9 : 9 / 16;
+      const frame = document.createElement("iframe");
+      frame.src = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&playsinline=1&rel=0`;
+      frame.title = title ?? "";
+      frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+      frame.allowFullscreen = true;
+      media.replaceChildren(frame);
+    } else {
+      const img = new Image();
+      img.src = photo ?? "";
+      img.alt = title ?? "";
+      media.replaceChildren(img);
+    }
+    media.style.setProperty("--ratio", String(ratio));
+    viewer.querySelector("b")!.textContent = sticker ?? "";
+    viewer.querySelector("strong")!.textContent = title ?? "";
+    viewer.querySelector("time")!.textContent = date ?? "";
+    viewer.querySelector("figcaption p")!.textContent = text ?? "";
+  };
+
+  stickers.forEach((sticker, i) =>
+    sticker.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      show(i);
+      viewer.showModal();
+    }),
+  );
+  const steps = viewer.querySelectorAll<HTMLButtonElement>(".step");
+  steps.forEach((step) => {
+    step.hidden = stickers.length < 2;
+    step.addEventListener("click", () => show(at + Number(step.dataset.step)));
+  });
+  viewer.addEventListener("keydown", (e) => {
+    if (stickers.length < 2) return;
+    if (e.key === "ArrowLeft") show(at - 1);
+    if (e.key === "ArrowRight") show(at + 1);
+  });
+  viewer.querySelector(".close")!.addEventListener("click", () => viewer.close());
+  // A click next to the sticker closes it too. Closing stops a video that's playing.
+  viewer.addEventListener("click", (e) => {
+    if (e.target === viewer) viewer.close();
+  });
+  viewer.addEventListener("close", () => media.replaceChildren());
+</script>
+
+<style>
+  main {
+    background: var(--accent);
+    color: #fff;
+    padding: 56px 0 88px;
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 32px;
+  }
+  .season {
+    font-weight: 500;
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: clamp(2.6rem, 6vw, 4.8rem);
+    font-weight: 500;
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+  }
+  .lead {
+    margin-top: 18px;
+    max-width: 30em;
+    font-size: 1.15rem;
+    line-height: 1.5;
+  }
+  .count {
+    font-size: clamp(2.8rem, 6vw, 4.6rem);
+    font-weight: 500;
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .count span {
+    display: block;
+    margin-top: 10px;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.3;
+    letter-spacing: 0;
+  }
+  .part {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    margin: 44px 0 20px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.35);
+  }
+  .part h2 {
+    font-size: 1.0625rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .part p {
+    color: rgba(255, 255, 255, 0.78);
+    text-align: right;
+  }
+  .ctas {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    margin-top: 64px;
+  }
+  .ctas .btn-line:hover {
+    color: var(--sun);
+  }
+
+  /* ---------- A sticker, big ---------- */
+  .viewer {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 72px 16px 24px;
+    border: 0;
+    background: rgba(0, 45, 35, 0.95);
+    color: #fff;
+  }
+  .viewer[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+  }
+  .viewer::backdrop {
+    background: none;
+  }
+  .viewer button {
+    padding: 8px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .viewer button[hidden] {
+    display: none;
+  }
+  .viewer button:focus-visible {
+    outline-color: var(--sun);
+  }
+  .viewer .close {
+    position: absolute;
+    top: 24px;
+    right: 32px;
+    padding: 0 0 2px;
+    border-bottom: 2px solid var(--sun);
+    font-weight: 500;
+  }
+  .viewer .step {
+    font-size: 2.2rem;
+    line-height: 1;
+  }
+  .viewer .step:hover {
+    color: var(--sun);
+  }
+  figure {
+    margin: 0;
+    padding: 14px;
+    background: #fff;
+    color: #141414;
+    transform: rotate(-0.6deg);
+  }
+  /* As big as fits, in the shape of the photo or video. */
+  .media {
+    width: min(900px, 100vw - 300px, (100dvh - 220px) * var(--ratio, 1));
+    aspect-ratio: var(--ratio, 1);
+    background: #141414;
+  }
+  .media :global(img),
+  .media :global(iframe) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  figcaption {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 2px 12px;
+    align-items: center;
+    /* Follows the width of the photo instead of making the sticker wider. */
+    width: 0;
+    min-width: 100%;
+    padding-top: 13px;
+    line-height: 1.3;
+  }
+  figcaption b {
+    padding: 4px 9px;
+    background: var(--sun);
+    font-weight: 500;
+  }
+  figcaption strong {
+    font-size: 1.2rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+  }
+  figcaption time {
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  figcaption p {
+    grid-column: 2 / -1;
+    color: var(--muted);
+  }
+  figcaption p:empty {
+    display: none;
+  }
+
+  /* Phones and tablets: the arrows under the sticker. */
+  @media (max-width: 899px) {
+    .viewer[open] {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-content: center;
+      gap: 20px 64px;
+    }
+    .viewer figure {
+      order: -1;
+      grid-column: 1 / -1;
+      justify-self: center;
+    }
+    .viewer .step {
+      justify-self: end;
+    }
+    .viewer figure ~ .step {
+      justify-self: start;
+    }
+    .media {
+      width: min(900px, 100vw - 64px, (100dvh - 270px) * var(--ratio, 1));
+    }
+  }
+  @media (max-width: 719px) {
+    main {
+      padding: 32px 0 64px;
+    }
+    .head {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .count {
+      text-align: left;
+    }
+    .count span {
+      display: inline;
+      margin-left: 4px;
+    }
+    .part {
+      margin: 34px 0 14px;
+      font-size: 0.9375rem;
+    }
+    .viewer figure {
+      padding: 10px;
+    }
+    .viewer .close {
+      right: 16px;
+    }
+    figcaption {
+      grid-template-columns: auto 1fr;
+    }
+    figcaption time {
+      grid-column: 2;
+    }
+  }
+</style>

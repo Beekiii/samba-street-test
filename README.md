@@ -2,7 +2,7 @@
 
 Website for Stichting Samba Street, a football academy at Nkazimlo Primary School in Khayelitsha, Cape Town. Built with [Astro](https://astro.build) as a static site.
 
-The homepage tells one story along a timeline: what we saw (November 2026), where we are now (December 2026, with the start budget and a donate button), the plan from April 2027, and how to follow the season. Other pages: Donate, Where it goes (what the season costs, and every session), About the foundation, and the Journal.
+The homepage tells one story along a timeline: what we saw (November 2026), where we are now (December 2026, with the start budget and a donate button), the plan from April 2027, the seasons, and where the money goes. Other pages: Donate, the sticker album of each season (photos and videos), About the foundation, and the Journal.
 
 ## Run it locally
 
@@ -19,17 +19,18 @@ npm run preview  # preview the built site
 | --- | --- |
 | Foundation details (KvK, RSIN, IBAN, address, board, ANBI) | `FOUNDATION` in `src/site.ts` |
 | Payment links behind the donate buttons | `DONATE_LINKS` in `src/site.ts` |
-| Start budget (the amounts on the homepage and Where it goes) | `START_BUDGET` in `src/site.ts` |
-| Monthly budget (the split bar on the homepage and Where it goes) | `MONTHLY_BUDGET` in `src/site.ts` |
-| The season: first session, training days, school terms and holidays (the squares and the training weeks on the homepage) | `SEASON` in `src/site.ts` |
+| Start budget (the amounts on the homepage) | `START_BUDGET` in `src/site.ts` |
+| Monthly budget (the split bar on the homepage) | `MONTHLY_BUDGET` in `src/site.ts` |
+| The seasons: title, cover photo, first session, training days, school terms and holidays, parts of the album (the programmes, the squares and the training weeks) | `SEASONS` in `src/site.ts` |
+| Photos and videos in the sticker album | In the browser via Pages CMS (see [The sticker album](#the-sticker-album) below). Files: `src/content/album/` (one per sticker), `src/assets/album/` (photos) |
 | Tournament dates and schools | `TOURNAMENTS` and `SCHOOLS` in `src/site.ts` |
 | Tournament games and results | `data/games.csv` |
 | Donations, for the "raised" counter | `data/finances.csv` |
-| Training log, shown on the site | `data/sessions.csv` |
+| Training sessions, for the squares | `data/sessions.csv` |
 | Contact email, site description | `src/site.ts` |
 | Colors and font | top of `src/styles/global.css` |
 | Homepage text | `src/pages/index.astro` |
-| Other pages | `src/pages/donate/`, `src/pages/where-it-goes.astro`, `src/pages/foundation.astro` |
+| Other pages | `src/pages/donate/`, `src/pages/[season].astro` (sticker album), `src/pages/foundation.astro` |
 | Donate box (monthly/once, amounts) | `src/components/DonateBox.astro` |
 | Journal posts | In the browser via Pages CMS (see [Journal](#journal) below). Files: `src/content/journal/` (text), `src/assets/journal/` (photos) |
 | Journal pages and design | `src/pages/journal/` (list and post pages), "From the journal" in `src/pages/index.astro` |
@@ -53,6 +54,36 @@ The "raised" counter and the season squares come from two files, read when the s
 - `data/sessions.csv`: columns `date,players,minutes,drills`, one row per training session. Each session fills a square. Write the number of players, never names.
 
 A mistake in either file (for example a date the site can't read) stops the build, so wrong numbers never go online; the old version stays up until it's fixed. The private dashboard still reads the Google Sheet. Add new donations to `data/finances.csv` to count them on the site.
+
+## Seasons
+
+Every school year is a season. On the homepage each season has its own programme: a cover that opens to show the sessions held, the tournaments with their winners, a square per training session, and the newest stickers from the album. The line in the opening photo shows which months belong to which season. The numbers come from `data/sessions.csv` and `data/games.csv`.
+
+To start a new season (for example season two, in 2028):
+
+1. Add it at the bottom of `SEASONS` in `src/site.ts`, with the school terms and holidays of that year. The last season in the list is the current one. Leave the older ones in place: that's how visitors look back.
+2. Add its tournaments at the bottom of `TOURNAMENTS`. The tickets only show the tournaments of the current season. Keep the older ones, because the numbers in `data/games.csv` count from the first tournament.
+3. Change the line in the opening photo: `overview` in `src/pages/index.astro`. A finished season becomes one moment: `{ season: "Season one", when: "2027", what: "Look back →", href: "#season-1" }`.
+4. Update the story on the homepage (the dates, the texts and the two rows of weeks are about 2027).
+5. Make the places of the new album: copy the 30 files of the last season in `src/content/album/`, change `season` and the names, and take out `photo`, `video`, `date` and `text`. Every row of five needs exactly one sticker with `wide: true`. The parts of the album (April, April to June, …) are in `album` in `SEASONS`.
+
+The cover photo goes in `src/assets/site/` (JPG).
+
+## The sticker album
+
+Every season has an album with 30 numbered places, on its own page (`/season-one/`). A place stays empty until it has a photo or a video. Then it becomes a sticker, and a click shows it big. The menu always links to the album of the current season.
+
+Fill it in with [Pages CMS](https://app.pagescms.org), like the Journal (this works once the new site is on `main`):
+
+1. Open **Sticker album** and choose the sticker.
+2. Add a **photo**, or the link to a **YouTube video** or Short. With a video, add a photo too: that's the picture people see before it plays.
+3. If you like, add the date and one or two sentences. You can also change the name of the sticker.
+4. Click **Save**. The site is updated within 1–2 minutes.
+
+- Only use photos and videos of kids with written permission from their parents, and don't write their names. This goes for YouTube too: an "Unlisted" video can still be seen by everyone who visits the album.
+- The same rules apply as for the [photos in the Journal](#photos-1): JPG or PNG, and location tagging off.
+- A link that isn't a YouTube video stops the build, so the old version of the site stays up until it's fixed.
+- Adding or deleting places isn't possible in Pages CMS. That's done in the files (see step 5 above).
 
 ## Tournaments
 
@@ -137,7 +168,7 @@ To save a post without showing it yet, turn on **Draft**. Turn it off and save a
 - Only use photos of kids with written permission from their parents.
 - **Turn off location tagging** on the phone you use for academy photos (iPhone: Settings → Privacy & Security → Location Services → Camera → Never; Android: camera settings → Location tags off). Phone photos often contain where they were taken, and the original files are visible in the public GitHub repo. The photos shown on the website don't contain this.
 
-Videos are a later step: they will most likely be embedded from YouTube rather than uploaded.
+Videos in a post are a later step: they will most likely be embedded from YouTube rather than uploaded. In the [sticker album](#the-sticker-album) they already work.
 
 ### How it works (for developers)
 

@@ -1,0 +1,205 @@
+---
+// A row or page of the sticker album: photos and videos as stickers, and the places that are
+// still empty. The surface around it is green. With "open", a click shows the sticker big
+// (the viewer is in src/pages/[season].astro).
+import { Image, getImage } from "astro:assets";
+import type { Sticker } from "../album";
+import { formatDate } from "../journal";
+
+interface Props {
+  stickers: Sticker[];
+  open?: boolean;
+  /** Smaller, for the programme on the homepage: three in a row instead of six. */
+  small?: boolean;
+}
+
+const { stickers, open = false, small = false } = Astro.props;
+// The large version, for the viewer.
+const large = await Promise.all(
+  stickers.map(({ photo }) => photo && open && getImage({ src: photo, width: Math.min(photo.width, 1800) })),
+);
+---
+
+<ul class:list={["stickers", { small }]}>
+  {
+    stickers.map((s, i) => {
+      const photo = large[i];
+      const Tag = open && s.filled ? "a" : "div";
+      const link =
+        Tag === "a"
+          ? {
+              href: s.video ? s.video.url : photo ? photo.src : undefined,
+              "data-sticker": s.number,
+              "data-title": s.title,
+              "data-date": s.date && formatDate(s.date),
+              "data-text": s.text,
+              "data-photo": photo ? photo.src : undefined,
+              "data-width": photo ? photo.attributes.width : undefined,
+              "data-height": photo ? photo.attributes.height : undefined,
+              "data-video": s.video?.id,
+              "data-vertical": s.video?.vertical ? "" : undefined,
+            }
+          : {};
+      return (
+        <li class:list={{ wide: s.wide }}>
+          {s.filled ? (
+            <Tag class="sticker" {...link}>
+              <span class="picture">
+                {s.photo && (
+                  <Image
+                    src={s.photo}
+                    alt=""
+                    widths={[240, 480, 800]}
+                    sizes={s.wide ? "(min-width: 900px) 360px, 66vw" : "(min-width: 900px) 170px, 33vw"}
+                  />
+                )}
+                {s.video && <span class="play" />}
+              </span>
+              <span class="name">
+                <b>{s.number}</b>
+                {s.title}
+                {s.video && <span class="visually-hidden"> (video)</span>}
+              </span>
+            </Tag>
+          ) : (
+            <div class="hole">
+              <b>{s.number}</b>
+              <span>{s.title}</span>
+            </div>
+          )}
+        </li>
+      );
+    })
+  }
+</ul>
+
+<style>
+  .stickers {
+    --columns: 6;
+    --scale: 1;
+    display: grid;
+    grid-template-columns: repeat(var(--columns), 1fr);
+    gap: calc(var(--scale) * 20px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .small {
+    --columns: 3;
+    --scale: 0.76;
+  }
+  li {
+    position: relative;
+    aspect-ratio: 3 / 4;
+  }
+  .wide {
+    grid-column: span 2;
+    aspect-ratio: auto;
+  }
+
+  /* A sticker: white edge, a number, and not quite straight. */
+  .sticker {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: calc(var(--scale) * 8px);
+    background: #fff;
+    color: #141414;
+    text-decoration: none;
+  }
+  li:nth-child(4n + 1) .sticker {
+    transform: rotate(-1.2deg);
+  }
+  li:nth-child(4n + 2) .sticker {
+    transform: rotate(0.8deg);
+  }
+  li:nth-child(4n + 3) .sticker {
+    transform: rotate(-0.5deg);
+  }
+  .picture {
+    position: relative;
+    display: block;
+    flex: 1;
+    min-height: 0;
+    background: #141414;
+  }
+  .picture :global(img) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: calc(var(--scale) * 52px);
+    height: calc(var(--scale) * 52px);
+    transform: translate(-50%, -50%);
+    background: var(--sun);
+  }
+  .play::after {
+    content: "";
+    margin-left: 12%;
+    border: calc(var(--scale) * 10px) solid transparent;
+    border-left: calc(var(--scale) * 16px) solid #141414;
+    border-right: 0;
+  }
+  .name {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding-top: calc(var(--scale) * 8px);
+    font-size: max(0.7rem, calc(var(--scale) * 0.875rem));
+    font-weight: 500;
+    line-height: 1.15;
+  }
+  .name b {
+    padding: 3px 6px;
+    background: var(--sun);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  a.sticker:hover {
+    background: var(--sun);
+  }
+  a.sticker:focus-visible {
+    outline-color: var(--sun);
+  }
+
+  /* A place that's still empty. */
+  .hole {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: calc(var(--scale) * 13px);
+    border: 1px dashed rgba(255, 255, 255, 0.5);
+    color: #fff;
+  }
+  .hole b {
+    font-size: calc(var(--scale) * 3.1rem);
+    font-weight: 500;
+    line-height: 0.85;
+    letter-spacing: -0.05em;
+    opacity: 0.38;
+  }
+  .hole span {
+    font-size: max(0.72rem, calc(var(--scale) * 0.9375rem));
+    line-height: 1.25;
+    opacity: 0.88;
+  }
+
+  @media (max-width: 719px) {
+    .stickers {
+      --columns: 3;
+      --scale: 0.7;
+    }
+  }
+</style>

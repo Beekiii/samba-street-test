@@ -42,7 +42,7 @@ export const START_BUDGET: { item: string; amount: number | null }[] = [
 ];
 
 // ---------- The monthly budget ----------
-// What the season costs per month in 2027, in euros. Shown on the homepage and on Where it goes
+// What the season costs per month in 2027, in euros. Shown on the homepage
 // as one bar, split by each cost's share of the total.
 export const MONTHLY_BUDGET: { item: string; amount: number; what: string }[] = [
   {
@@ -62,26 +62,52 @@ export const MONTHLY_BUDGET: { item: string; amount: number; what: string }[] = 
   },
 ];
 
-// ---------- The season ----------
-// The training days and the 2027 calendar for public schools (Government Gazette 52178).
-// The site works out every planned session from these dates: the squares (a row per
-// school term) and the training weeks on the homepage. Squares fill in as sessions are
-// added to data/sessions.csv.
-export const SEASON = {
-  firstSession: "2027-04-13", // a Tuesday, after selection day
-  trainingDays: [2, 3, 4], // Tuesday, Wednesday and Thursday (0 is Sunday)
-  // The school terms from the first session on: first and last school day for learners.
-  terms: [
-    { name: "Term 2", from: "2027-04-06", to: "2027-06-25" },
-    { name: "Term 3", from: "2027-07-20", to: "2027-09-22" },
-    { name: "Term 4", from: "2027-10-05", to: "2027-12-08" },
-  ],
-  // Public and school holidays from April to December. Only those on training days matter.
-  holidays: ["2027-04-26", "2027-04-27", "2027-05-01", "2027-06-16", "2027-08-09", "2027-09-24", "2027-12-16"],
+// ---------- The seasons ----------
+// Every school year is a season, with its own programme on the homepage. The last season in
+// this list is the current one: add the next season below it and the older ones stay on the
+// site to look back at. The site works out every planned session from the dates here: the
+// squares and the training weeks. Squares fill in as sessions are added to data/sessions.csv.
+export type Season = {
+  /** The heading inside the programme. */
+  title: string;
+  /** The cover photo, from src/assets/site/. */
+  cover: string;
+  players: number;
+  firstSession: string;
+  /** 0 is Sunday. */
+  trainingDays: number[];
+  /** The school terms from the first session on: first and last school day for learners. */
+  terms: { name: string; from: string; to: string }[];
+  /** Public and school holidays. Only those on training days matter. */
+  holidays: string[];
+  /** The parts of the sticker album, each with the number of its first sticker. */
+  album: { first: number; name: string; text: string }[];
 };
+export const SEASONS: Season[] = [
+  // Season one. The 2027 calendar for public schools is in Government Gazette 52178.
+  {
+    title: "The season it all starts.",
+    cover: "training.jpg",
+    players: 20,
+    firstSession: "2027-04-13", // a Tuesday, after selection day
+    trainingDays: [2, 3, 4], // Tuesday, Wednesday and Thursday
+    terms: [
+      { name: "Term 2", from: "2027-04-06", to: "2027-06-25" },
+      { name: "Term 3", from: "2027-07-20", to: "2027-09-22" },
+      { name: "Term 4", from: "2027-10-05", to: "2027-12-08" },
+    ],
+    holidays: ["2027-04-26", "2027-04-27", "2027-05-01", "2027-06-16", "2027-08-09", "2027-09-24", "2027-12-16"],
+    album: [
+      { first: 1, name: "April", text: "Selection day and the first training" },
+      { first: 11, name: "April to June", text: "The first two tournaments" },
+      { first: 21, name: "July to September", text: "After the winter holidays" },
+      { first: 26, name: "October to December", text: "The end of the season" },
+    ],
+  },
+];
 
 // ---------- Tournaments ----------
-// One ticket each on the homepage, in order. Use "2027-06" while only the month is known and
+// One ticket each on the homepage, in order (only those of the current season). Use "2027-06" while only the month is known and
 // "2027-06-19" once there's a date. Set confirmed to true once the date is final: until then
 // the ticket says "Provisional date". Games and results go in data/games.csv.
 export const TOURNAMENTS: { date: string; confirmed: boolean }[] = [

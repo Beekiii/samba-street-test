@@ -1,0 +1,437 @@
+---
+// The seasons as match programmes: a cover each, and a programme that opens when its cover is
+// clicked, with the season's sessions and tournaments. After the last one comes the next season
+// as an empty cover, if there is room for it in the row. The seasons are in src/site.ts.
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import { SEASONS } from "../site";
+import Stickers from "./Stickers.astro";
+import { getAlbum, latestRow } from "../album";
+import { loadSessions, seasonName, seasonTerms, seasonUrl, seasonYear } from "../transparency";
+import { tournaments } from "../tournaments";
+
+const photos = import.meta.glob<{ default: ImageMetadata }>("../assets/site/*.jpg", { eager: true });
+const photo = (file: string) => {
+  const found = photos[`../assets/site/${file}`];
+  if (!found) throw new Error(`src/site.ts: there is no photo "${file}" in src/assets/site/`);
+  return found.default;
+};
+const date = (iso: string, style: Intl.DateTimeFormatOptions) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { ...style, timeZone: "UTC" });
+
+const sessions = loadSessions();
+const allTournaments = tournaments();
+const albums = await Promise.all(SEASONS.map((_, i) => getAlbum(i + 1)));
+const seasons = SEASONS.map((s, i) => {
+  const terms = seasonTerms(sessions, s);
+  const year = seasonYear(s);
+  const own = allTournaments.filter((t) => t.year === year);
+  const lastDay = s.terms[s.terms.length - 1].to;
+  const month = date(s.firstSession, { month: "long" });
+  return {
+    ...s,
+    id: `season-${i + 1}`,
+    number: i + 1,
+    name: seasonName(i + 1),
+    albumUrl: seasonUrl(i + 1),
+    stickers: latestRow(albums[i]),
+    year,
+    starts: `${month} ${year}`,
+    period: `${month} to ${date(lastDay, { month: "long" })} ${year}`,
+    firstDay: date(s.firstSession, { day: "numeric", month: "long" }),
+    planned: terms.reduce((n, t) => n + t.planned, 0),
+    held: terms.reduce((n, t) => n + t.held, 0),
+    // A square per session, term by term: extra sessions in a term get extra squares.
+    squares: terms.flatMap((t) => Array.from({ length: Math.max(t.planned, t.held) }, (_, n) => n < t.held)),
+    tournaments: own.length,
+    played: own.filter((t) => t.status === "played"),
+  };
+});
+const next = { number: seasons.length + 1, name: seasonName(seasons.length + 1), year: seasons[seasons.length - 1].year + 1 };
+// Yellow like the home kit, green like the away kit, then black.
+const colour = (number: number) => ["yellow", "green", "black"][(number - 1) % 3];
+---
+
+<div class="programmes" data-programmes>
+  <ol class="covers">
+    {
+      seasons.map((s) => (
+        <li>
+          <button type="button" class={colour(s.number)} aria-expanded="false" aria-controls={s.id}>
+            <span class="cover">
+              <Image src={photo(s.cover)} alt="" widths={[320, 560, 840]} sizes="(min-width: 1200px) 280px, 45vw" />
+              <img class="badge" src="/images/logo-128.png" alt="" width="128" height="128" loading="lazy" />
+              <span class="band">
+                <span>
+                  <strong>{s.name}</strong>
+                  {s.year}
+                </span>
+                <b aria-hidden="true">{s.number}</b>
+              </span>
+            </span>
+            <span class="under">
+              <span class="status">
+                {s.held ? `${s.held} of ${s.planned} sessions held` : `Starts in ${s.starts}`}
+              </span>
+              <span class="link">
+                <span data-label>Open the programme</span> <span class="arrow" aria-hidden="true">↓</span>
+              </span>
+            </span>
+          </button>
+        </li>
+      ))
+    }
+    <li class:list={{ "wide-full": seasons.length % 3 === 0, "narrow-full": seasons.length % 2 === 0 }}>
+      <span class="cover empty">
+        <span class="band">
+          <span>
+            <strong>{next.name}</strong>
+            {next.year}
+          </span>
+          <b aria-hidden="true">{next.number}</b>
+        </span>
+      </span>
+    </li>
+  </ol>
+
+  {
+    seasons.map((s) => (
+      <div class:list={["panel", colour(s.number)]} id={s.id}>
+        <a class="album" href={s.albumUrl} aria-label={`The sticker album of ${s.name.toLowerCase()}`}>
+          <Stickers stickers={s.stickers} small />
+        </a>
+        <div class="page">
+          <h3>{s.title}</h3>
+          <p>
+            {s.name}, {s.period}
+          </p>
+          <ul class="totals num">
+            <li>
+              First training <b>{s.firstDay}</b>
+            </li>
+            <li>
+              Sessions held
+              <b>
+                {s.held} of {s.planned}
+              </b>
+            </li>
+            <li>
+              Tournaments played
+              <b>
+                {s.played.length} of {s.tournaments}
+              </b>
+            </li>
+            {s.played.map((t) => (
+              <li class="winner">
+                Winner in {t.month} <b>{t.winner}</b>
+              </li>
+            ))}
+            <li>
+              Players <b>{s.players}</b>
+            </li>
+          </ul>
+          <div class="squares" role="img" aria-label={`${s.held} of ${s.planned} sessions held`}>
+            {s.squares.map((held) => (
+              <i class:list={{ held }} />
+            ))}
+          </div>
+          <p class="note">Every training session gets a square. It's filled in once the session has been held.</p>
+          <a class="more" href={s.albumUrl}>
+            Open the sticker album →
+          </a>
+        </div>
+      </div>
+    ))
+  }
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-programmes]").forEach((box) => {
+    const covers = [...box.querySelectorAll<HTMLButtonElement>("button[aria-controls]")];
+    const panelOf = (cover: HTMLButtonElement) => document.getElementById(cover.getAttribute("aria-controls")!)!;
+    // Opens one programme and closes the others. Without a cover, everything closes.
+    const open = (cover?: HTMLButtonElement) =>
+      covers.forEach((c) => {
+        const on = c === cover;
+        c.setAttribute("aria-expanded", String(on));
+        c.querySelector("[data-label]")!.textContent = on ? "Close the programme" : "Open the programme";
+        panelOf(c).classList.toggle("open", on);
+      });
+
+    covers.forEach((cover) =>
+      cover.addEventListener("click", () => {
+        if (cover.getAttribute("aria-expanded") === "true") return open();
+        open(cover);
+        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        panelOf(cover).scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+      }),
+    );
+
+    // The seasons in the opening of the page link to #season-1 and so on.
+    const follow = (hash: string) => {
+      const cover = covers.find((c) => `#${c.getAttribute("aria-controls")}` === hash);
+      if (!cover) return;
+      open(cover);
+      const panel = panelOf(cover);
+      panel.scrollIntoView({ block: panel.offsetHeight < innerHeight ? "center" : "start" });
+    };
+    document.querySelectorAll<HTMLAnchorElement>('a[href^="#season-"]').forEach((a) =>
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        history.pushState(null, "", a.hash);
+        follow(a.hash);
+      }),
+    );
+    follow(location.hash);
+  });
+</script>
+
+<style>
+  .programmes {
+    margin-top: 44px;
+  }
+  .yellow {
+    --paper: var(--sun);
+    --ink: #141414;
+    --mark: var(--accent);
+  }
+  .green {
+    --paper: var(--accent);
+    --ink: #fff;
+    --mark: var(--sun);
+  }
+  .black {
+    --paper: #141414;
+    --ink: #fff;
+    --mark: var(--sun);
+  }
+
+  /* ---------- The covers ---------- */
+  .covers {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  button {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .cover {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+  }
+  .cover > :global(img:first-child) {
+    display: block;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    object-fit: cover;
+  }
+  .badge {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    width: 46px;
+    height: 46px;
+  }
+  .band {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 18px 18px 16px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .band strong {
+    display: block;
+    font-size: 1.3rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .band b {
+    font-size: 6rem;
+    font-weight: 500;
+    line-height: 0.74;
+    letter-spacing: -0.05em;
+  }
+  .empty {
+    border: 1px dashed #b9b3a5;
+    color: var(--muted);
+  }
+  .empty .band {
+    margin-top: auto;
+    background: none;
+    color: inherit;
+  }
+  .empty b {
+    color: #b9b3a5;
+  }
+  /* Three covers in a row, two on phones: no empty cover in a row of its own. */
+  @media (min-width: 720px) {
+    .wide-full {
+      display: none;
+    }
+  }
+  @media (max-width: 719px) {
+    .narrow-full {
+      display: none;
+    }
+  }
+  .under {
+    display: block;
+    margin-top: 14px;
+  }
+  .status {
+    display: block;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  .link {
+    display: inline-block;
+    margin-top: 6px;
+    border-bottom: 2px solid var(--sun);
+    font-weight: 500;
+    line-height: 1.5;
+  }
+  button:hover .link {
+    color: var(--accent);
+  }
+  .arrow {
+    display: inline-block;
+  }
+  button[aria-expanded="true"] .arrow {
+    transform: rotate(180deg);
+  }
+
+  /* ---------- The programme: the sticker album on the left page, the season on the right ---------- */
+  .panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 32px;
+    scroll-margin: 24px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  /* Without JavaScript the programmes are simply always open. */
+  :global(.js) .panel:not(.open) {
+    display: none;
+  }
+  .album {
+    display: grid;
+    align-content: center;
+    padding: 28px;
+    background: var(--accent);
+    text-decoration: none;
+  }
+  /* Season two is green as well: a line for the fold between the pages. */
+  .green .album {
+    border-right: 1px solid rgba(255, 255, 255, 0.35);
+  }
+  .page {
+    padding: 34px 32px 32px;
+  }
+  .page h3 {
+    font-size: 2rem;
+    font-weight: 500;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+  }
+  .page h3 + p {
+    margin-top: 8px;
+  }
+  .totals {
+    margin: 26px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .totals li {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 0;
+    border-top: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  }
+  .totals b {
+    font-weight: 500;
+    text-align: right;
+  }
+  .totals .winner {
+    padding-left: 18px;
+  }
+  .squares {
+    display: grid;
+    grid-template-columns: repeat(18, 1fr);
+    gap: 4px;
+    margin-top: 20px;
+  }
+  .squares i {
+    aspect-ratio: 1;
+    border: 1px solid var(--mark);
+  }
+  .squares .held {
+    background: var(--mark);
+  }
+  .note {
+    margin-top: 16px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .more {
+    display: inline-block;
+    margin-top: 18px;
+    border-bottom: 2px solid currentColor;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  @media (max-width: 719px) {
+    .covers {
+      grid-template-columns: 1fr 1fr;
+      gap: 28px 12px;
+    }
+    .badge {
+      top: 10px;
+      left: 10px;
+      width: 36px;
+      height: 36px;
+    }
+    .band {
+      padding: 14px 12px 12px;
+      font-size: 0.875rem;
+    }
+    .band strong {
+      font-size: 1.05rem;
+    }
+    .band b {
+      font-size: 4.2rem;
+    }
+    .link {
+      font-size: 0.9375rem;
+    }
+    .panel {
+      grid-template-columns: 1fr;
+    }
+    .album {
+      padding: 20px;
+    }
+    .page {
+      padding: 26px 20px 28px;
+    }
+  }
+</style>

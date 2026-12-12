@@ -1,25 +1,30 @@
 ---
 import { CONTACT_EMAIL } from "../site";
+import { SEASONS } from "../site";
 import { getPublishedPosts } from "../journal";
+import { seasonName, seasonUrl } from "../transparency";
 
 interface Props {
   /** White text over a photo (homepage hero, journal post). */
   overlay?: boolean;
-  current?: "journal" | "where" | "foundation" | "donate";
+  /** No line underneath, for a page that starts with a coloured block. */
+  plain?: boolean;
+  current?: "journal" | "season" | "foundation" | "donate";
 }
 
-const { overlay = false, current } = Astro.props;
+const { overlay = false, plain = false, current } = Astro.props;
 // The Journal link only appears once there is something to read.
 const hasPosts = (await getPublishedPosts()).length > 0;
 
 const links = [
   { href: "/#story", label: "Our story", key: "story" },
-  { href: "/where-it-goes/", label: "Where it goes", key: "where" },
+  // The album of the current season.
+  { href: seasonUrl(SEASONS.length), label: seasonName(SEASONS.length), key: "season" },
   ...(hasPosts ? [{ href: "/journal/", label: "Journal", key: "journal" }] : []),
 ];
 ---
 
-<nav class:list={["wrap", "top", { overlay }]} aria-label="Main">
+<nav class:list={["wrap", "top", { overlay, plain }]} aria-label="Main">
   <a href="/" class="wordmark">
     <img src="/images/logo-128.png" alt="Samba Street" width="64" height="64" />
   </a>
@@ -65,6 +70,9 @@ const links = [
   .top:not(.overlay) {
     padding-bottom: 24px;
     border-bottom: 1px solid var(--rule);
+  }
+  .top.plain {
+    border-bottom: 0;
   }
   .wordmark {
     display: inline-flex;

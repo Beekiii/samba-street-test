@@ -1,4 +1,4 @@
-/* Shared layout for the smaller pages: Donate, Where it goes, About the foundation. */
+/* Shared layout for the smaller pages: Donate, About the foundation. */
 
 .page-head {
   padding: 88px 0 56px;
@@ -46,48 +46,9 @@
   max-width: 36em;
 }
 .row .text + .text,
-.row .text + .btn-line,
-.row .text + table,
-.row table + .btn-line {
+.row .text + .btn-line {
   margin-top: 20px;
 }
 .row .muted {
   color: var(--muted);
-}
-
-/* Tables: thin lines, numbers on the right. */
-.table {
-  width: 100%;
-  max-width: 760px;
-  border-collapse: collapse;
-}
-.table th {
-  text-align: left;
-  font-weight: 500;
-  font-size: 0.8125rem;
-  color: var(--muted);
-  padding: 10px 16px 10px 0;
-  border-bottom: 1px solid var(--rule);
-}
-.table td {
-  padding: 13px 16px 13px 0;
-  border-bottom: 1px solid var(--rule);
-  vertical-align: top;
-}
-.table .amt {
-  text-align: right;
-  padding-right: 0;
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.table .total td {
-  border-top: 1px solid var(--text);
-  border-bottom: 0;
-  font-weight: 500;
-}
-
-/* Wide tables scroll sideways on phones instead of stretching the page. */
-.scroll {
-  overflow-x: auto;
 }

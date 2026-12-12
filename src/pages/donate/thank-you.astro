@@ -3,6 +3,8 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
+import { SEASONS } from "../../site";
+import { seasonUrl } from "../../transparency";
 import "../../styles/page.css";
 ---
 
@@ -13,11 +15,11 @@ import "../../styles/page.css";
     <section class="page-head">
       <h1>Thank you<span class="dot">.</span></h1>
       <p class="lead">
-        Your gift helps the season at Nkazimlo Primary School start in April. Every session
-        is logged on the site, so you can follow the season.
+        Your gift helps the season at Nkazimlo Primary School start in April. Follow the
+        season in the sticker album: every photo and video gets its own place.
       </p>
       <div class="ctas">
-        <a class="btn" href="/where-it-goes/">Where it goes →</a>
+        <a class="btn" href={seasonUrl(SEASONS.length)}>The sticker album →</a>
         <a class="btn-line" href="/">Back to the story</a>
       </div>
     </section>

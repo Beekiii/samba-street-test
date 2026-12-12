@@ -4,12 +4,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import DonateBox from "../components/DonateBox.astro";
-import SeasonSquares from "../components/SeasonSquares.astro";
+import Programmes from "../components/Programmes.astro";
 import BudgetSplit from "../components/BudgetSplit.astro";
 import Tournaments from "../components/Tournaments.astro";
-import { CONTACT_EMAIL } from "../site";
+import { CONTACT_EMAIL, SEASONS } from "../site";
 import { getPublishedPosts, postUrl, formatDate, isoDate } from "../journal";
-import { startBudget, monthlyBudget, loadSessions, goal, euro, trainingWeeks, seasonTerms } from "../transparency";
+import { startBudget, monthlyBudget, goal, euro, trainingWeeks } from "../transparency";
 import { money } from "../dashboard/finances";
 
 import hero from "../assets/site/hero.jpg";
@@ -23,12 +23,6 @@ import tournament from "../assets/site/tournament.jpg";
 // Numbers from src/site.ts and the CSV files in data/.
 const budget = startBudget();
 const monthly = monthlyBudget();
-const sessions = loadSessions();
-// The whole season: sessions planned and held, for the counter above the squares.
-const season = seasonTerms(sessions).reduce(
-  (t, m) => ({ planned: t.planned + m.planned, held: t.held + m.held }),
-  { planned: 0, held: 0 },
-);
 const progress = await goal();
 
 // Latest journal posts, shown once there are any.
@@ -37,15 +31,28 @@ const posts = (await getPublishedPosts()).slice(0, 3);
 // The hero photo as link preview (WhatsApp, Facebook and so on).
 const shareImage = await getImage({ src: hero, width: 1200, format: "jpg" });
 
-// The chapters of the page, from November 2026 to 2028.
-const overview = [
-  { when: "Nov 2026", what: "What we saw" },
+// The chapters of the page, from November 2026 to 2028, with the season they belong to.
+// "season" goes above the first moment of a season, "now" marks the season we're in. Once a
+// season is over it becomes one moment that opens its programme:
+// { season: "Season one", when: "2027", what: "Look back →", href: "#season-1" }
+type Moment = {
+  season?: string;
+  when: string;
+  what: string;
+  here?: boolean;
+  now?: boolean;
+  href?: string;
+};
+const overview: Moment[] = [
+  { season: "Getting ready", when: "Nov 2026", what: "What we saw" },
   { when: "Dec 2026", what: "We are here", here: true },
-  { when: "Apr 2027", what: "First training" },
-  { when: "Every 2 months", what: "A tournament" },
-  { when: "Dec 2027", what: "A full season" },
-  { when: "2028", what: "Growing" },
+  { season: "Season one", when: "Apr 2027", what: "First training", now: true },
+  { when: "Every 2 months", what: "A tournament", now: true },
+  { when: "Dec 2027", what: "A full season", now: true },
+  { season: "Season two", when: "2028", what: "Growing" },
 ];
+// The season we're in links to its programme, further down the page.
+const currentProgramme = `#season-${SEASONS.length}`;
 
 const observations = [
   {
@@ -128,9 +135,14 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     <ol class="wrap overview" aria-label="The season at a glance">
       {
         overview.map((o) => (
-          <li class:list={{ here: o.here }}>
-            {o.when}
-            <span>{o.what}</span>
+          <li class:list={{ here: o.here, now: o.now, past: o.href }}>
+            <div class="season">
+              {o.season && (o.now ? <a href={currentProgramme}>{o.season}</a> : o.season)}
+            </div>
+            <div class="moment">
+              {o.when}
+              <span>{o.href ? <a href={o.href}>{o.what}</a> : o.what}</span>
+            </div>
           </li>
         ))
       }
@@ -349,22 +361,16 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
       </div>
     </article>
 
-    <!-- Follow the season: every training session gets a square -->
-    <section class="block" aria-labelledby="season-title">
-      <p class="label">Follow the season</p>
+    <!-- The seasons: a match programme each, with the sessions and tournaments of that year -->
+    <section class="block" id="seasons" aria-labelledby="seasons-title">
+      <p class="label">The seasons</p>
       <div class="reveal">
-        <h2 id="season-title">Every training session gets a square.</h2>
+        <h2 id="seasons-title">Every season gets its own programme.</h2>
         <p class="lead">
-          One square for each of the {season.planned} training sessions of the under-12s in 2027. It
-          turns green once the session has been held and logged: date, players, minutes and drills.
+          Season one fills up from April 2027: every training session, every tournament, and a sticker
+          album with the photos and videos.
         </p>
-        <div class="goal">
-          <p class="goal-big num season-count">
-            {season.held} <span>of {season.planned} sessions held</span>
-          </p>
-        </div>
-        <SeasonSquares />
-        <a class="btn-line more" href="/where-it-goes/">See the training log →</a>
+        <Programmes />
       </div>
     </section>
 
@@ -389,7 +395,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     }
 
     <!-- Where it goes: what the season costs per month -->
-    <section class="block" aria-labelledby="budget-title">
+    <section class="block" id="where-it-goes" aria-labelledby="budget-title">
       <p class="label">Where it goes</p>
       <div class="reveal">
         <h2 id="budget-title">{euro(monthly.total)} a month keeps the season going.</h2>
@@ -558,24 +564,63 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     display: grid;
     grid-template-columns: repeat(6, 1fr);
   }
-  .overview li {
+  /* Above the line the season, under it the moments. */
+  .season {
+    height: 2.1em;
+    font-size: 1rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.74);
+  }
+  .now .season {
+    color: var(--sun);
+    font-weight: 500;
+  }
+  .season a {
+    text-decoration: none;
+  }
+  .season a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .moment {
     position: relative;
-    border-top: 1px solid rgba(255, 255, 255, 0.42);
     padding: 18px 16px 28px 0;
     font-weight: 500;
     font-size: 0.95rem;
     line-height: 1.3;
   }
-  .overview li::before {
+  .moment::before,
+  .moment::after {
     content: "";
     position: absolute;
-    top: -5px;
     left: 0;
+  }
+  /* The line, thicker and yellow during the season. */
+  .moment::before {
+    top: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.42);
+  }
+  .now .moment::before {
+    top: -1px;
+    height: 3px;
+    background: var(--sun);
+  }
+  .moment::after {
+    top: -4px;
     width: 9px;
     height: 9px;
     border-radius: 50%;
     background: #1d1b18;
     border: 1px solid rgba(255, 255, 255, 0.85);
+  }
+  .now .moment::after {
+    border-color: var(--sun);
+  }
+  .past .moment::after {
+    background: #fff;
   }
   .overview span {
     display: block;
@@ -584,11 +629,17 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     font-size: 0.875rem;
     color: rgba(255, 255, 255, 0.74);
   }
-  .overview .here,
+  .past a {
+    color: #fff;
+    text-decoration-color: var(--sun);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+  .overview .here .moment,
   .overview .here span {
     color: var(--sun);
   }
-  .overview .here::before {
+  .here .moment::after {
     background: var(--sun);
     border-color: var(--sun);
   }
@@ -1045,8 +1096,12 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     .overview {
       grid-template-columns: repeat(3, 1fr);
     }
-    .overview li {
-      padding: 12px 10px 16px 0;
+    .season {
+      height: 1.9em;
+      font-size: 0.875rem;
+    }
+    .moment {
+      padding: 10px 10px 12px 0;
       font-size: 0.9rem;
     }
     .overview span {
