@@ -73,7 +73,7 @@ The cover photo goes in `src/assets/site/` (JPG).
 
 Every season has an album with 30 numbered places, on its own page (`/season-one/`). A place stays empty until it has a photo or a video. Then it becomes a sticker, and a click shows it big. People get there from the programme of that season on the homepage ("Open the sticker album").
 
-Fill it in with [Pages CMS](https://app.pagescms.org), like the Journal (this works once the new site is on `main`):
+Fill it in with [Pages CMS](https://app.pagescms.org), like the Journal:
 
 1. Open **Sticker album** and choose the sticker.
 2. Add a **photo**, or the link to a **YouTube video** or Short. With a video, add a photo too: that's the picture people see before it plays.
@@ -102,16 +102,19 @@ tournament,stage,home,away,home_goals,away_goals,winner
 
 The stage is `A`, `B`, `semi 1`, `semi 2` or `final`. Fill in `winner` only when a semi-final or final was decided on penalties. The points are counted automatically (3 for a win, 1 for a draw). Once the final has a winner, the ticket turns green, its stub tears off, and the next tournament turns yellow. A mistake in the file, such as a misspelled school, stops the build.
 
-## Going live after the registration
+## After the registration
 
-The new site is on the branch `fundraising`, and online for testing at **https://test.sambastreet.charity** (hidden from search engines). The live site on sambastreet.charity is still the old one, from `main`. Once Stichting Samba Street is registered:
+The site is live on **https://sambastreet.charity** since 13 December 2026, before the registration. Changes are made on the branch `fundraising`, checked on **https://test.sambastreet.charity** (hidden from search engines), and then put live. Once Stichting Samba Street is registered:
 
 1. Fill in `FOUNDATION` in `src/site.ts`: KvK number, RSIN, IBAN, address and board. Set `anbi: true` only once the Belastingdienst has granted ANBI status.
-2. Fill in the payment links in `DONATE_LINKS`, and go through the text of the thank-you page. Check that the amounts in `START_BUDGET` and `MONTHLY_BUDGET` are still right.
+2. Fill in the payment links in `DONATE_LINKS`, and go through the text of the donate and thank-you pages. Check that the amounts in `START_BUDGET` and `MONTHLY_BUDGET` are still right.
 3. Check that the first €100 in `data/finances.csv` has really been paid (it was promised in December 2026), and correct its date and description. Take the row out if it hasn't.
 4. Check everything on the test site.
-5. Merge `fundraising` into `main` and push. The site on sambastreet.charity updates within a few minutes.
-6. Afterwards, delete the test repo and the `test` DNS record (see below), so nobody else can take over that address.
+5. Put it live (see below).
+
+### Putting changes live
+
+Pages CMS saves straight to `main`, so get those changes first: `git pull origin main` on `fundraising`. Then `git push origin fundraising:main`. The site on sambastreet.charity updates within a few minutes.
 
 ### The test site
 
@@ -119,6 +122,7 @@ The new site is on the branch `fundraising`, and online for testing at **https:/
 - To update it, push the branch there: `git push test fundraising:main`. It rebuilds in about a minute.
 - The repo variable `NOINDEX=1` adds a "noindex" tag to every page, so search engines skip the test site. The live site doesn't have that variable.
 - DNS at Namecheap: a `CNAME` record `test` pointing to `beekiii.github.io.`
+- When the test site is no longer needed, delete the repo and the DNS record together, so nobody else can take over that address.
 
 ## Photos
 
@@ -218,6 +222,6 @@ The site is live at **https://sambastreet.charity**, hosted for free on GitHub P
 
 ## Still to fill in
 
-- Foundation details and payment links (see [Going live after the registration](#going-live-after-the-registration))
+- Foundation details and payment links (see [After the registration](#after-the-registration))
 - Training days and times at Nkazimlo Primary School (agreed with the school)
 - Our own photos, to replace the placeholders
