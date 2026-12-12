@@ -131,10 +131,10 @@ The photos in `src/assets/site/` are placeholders until the academy has its own 
 | `tyres.jpg` | November 2026 | [Pexels (photo 6156594)](https://www.pexels.com/photo/6156594/) | Pexels License (free) |
 | `ball.jpg` | November 2026 | [Pexels (photo 701773)](https://www.pexels.com/photo/701773/) | Pexels License (free) |
 | `boots.jpg` | No boots, no match | [Pexels (photo 38468657)](https://www.pexels.com/photo/38468657/) | Pexels License (free) |
-| `khayelitsha-centre.jpg` | April 2027 | Andrea Grips, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Khayelitsha_Football_for_Hope_Centre.jpg) | CC BY-SA 3.0 – credit required |
+| `duel.jpg` | April 2027 | [Pexels (photo 19416414)](https://www.pexels.com/photo/19416414/) | Pexels License (free) |
 | `tournament.jpg` | Tournaments | Pexels (photo 38717055) | Pexels License (free) |
 
-The licence of the Wikimedia photo asks for a credit, and the site no longer shows one. Replace this photo first, with one of our own or one from Pexels (those don't need a credit).
+None of these photos need a credit on the site. Check the licence before adding one from somewhere else.
 
 ## Journal
 

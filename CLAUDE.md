@@ -90,7 +90,7 @@ Header and footer are shared components (`src/components/SiteHeader.astro`, `Sit
 - Name the place as **"Khayelitsha, Cape Town"**: schools know Khayelitsha, sponsors know Cape Town.
 - Plain, specific sentences. Avoid stock charity lines ("more than a game", "beyond the pitch") and don't repeat "free" where the page already says it.
 - The user wants critical feedback on their text before it goes in: point out improvements first, then implement.
-- No photo credits in the footer: the user had the line removed on 2026-12-13, knowing about the licence. Don't put it back. The Wikimedia photo is the only one whose licence asks for a credit, so replace that one first.
+- No photo credits in the footer: the user had the line removed on 2026-12-13. The only photo that needed one (the Football for Hope centre, from Wikimedia) was replaced the same day, so only use photos that don't need a credit.
 - **Play with words.** The user loves it when titles and names play with football language and come back elsewhere: "The first whistle." and "The final whistle.", "The New Wave." and "The next wave.", and stickers that answer the November section ("More than two balls", "Drill number four").
 
 ## Partnership details (confirmed Oct 2026, updated Dec 2026)
@@ -127,7 +127,7 @@ Header and footer are shared components (`src/components/SiteHeader.astro`, `Sit
 
 ## Photos
 
-Temporary stock photos in `src/assets/site/` (on the `fundraising` branch; `public/images/` on `main`), until we have our own. The up-to-date list with sources and licences is in the **Photos table in README.md**. The Khayelitsha centre photo comes from Wikimedia (CC BY-SA) and its licence asks for a credit; the footer line was removed at the user's request, so replace this photo first. Only use photos of children with written permission from their parents.
+Temporary stock photos in `src/assets/site/` (on the `fundraising` branch; `public/images/` on `main`), until we have our own. The up-to-date list with sources and licences is in the **Photos table in README.md**. The photo in the April section (`duel.jpg`, chosen by the user from three on 2026-12-13) replaced the Khayelitsha centre, because that artificial grass went against the story of poor facilities: choose photos with pitches that fit. Only use photos of children with written permission from their parents.
 
 Photo choices (Oct 2026): the user keeps the hero, the girl on the pitch in How it works, the About photos and the Tournaments goalkeeper photo. Training (team drill) and Gear (boy pulling up his socks) were replaced because the old ones didn't match the text.
 
