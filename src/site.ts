@@ -48,7 +48,7 @@ export const MONTHLY_BUDGET: { item: string; amount: number; what: string }[] = 
   {
     item: "Head coach",
     amount: 210,
-    what: "Trains the under-12s three times a week, 1.5\u00a0hours after school.",
+    what: "Trains the under-12s three times a week, for 1.5\u00a0hours after school.",
   },
   {
     item: "Tournaments",
