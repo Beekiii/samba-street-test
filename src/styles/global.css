@@ -58,7 +58,7 @@ a {
 
 /* ---------- Shared bits used on several pages ---------- */
 
-/* The yellow full stop at the end of big headings. */
+/* The yellow full stop at the end of headings. Only the last one in a heading is yellow. */
 .dot {
   color: var(--sun);
 }

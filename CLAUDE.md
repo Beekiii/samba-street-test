@@ -37,6 +37,7 @@ The website's job from December 2026: **fundraising in the Netherlands** (indivi
   - off-white background `#f7f5f0`, near-black text
   - one font, **Inter Tight** (Google Fonts)
   - logo green `#004b3b` as a small accent and logo yellow `#f5c400` used sparingly (these are the official logo colours)
+  - titles end with a yellow full stop (`.dot`), only the last one if there are more (the user, 2026-12-12); not on a yellow background
   - thin lines and spacing give the page its structure
   - all tokens are at the top of `src/styles/global.css`
 - Logo: a round green-and-yellow badge with a celebrating player with dreadlocks (inspired by Tshabalala's 2010 goal) and "SAMBA STREET" around it. Made with ChatGPT. The full-size original (1254×1254 PNG) is `brand/samba-street-logo.png`; the site uses `public/images/logo.png` (also `logo-128.png`, `favicon.png`, `apple-touch-icon.png`). A clean vector version is still to come.
