@@ -61,18 +61,18 @@ const observations = [
   },
   {
     title: "One meal a day, sometimes none",
-    text: "For some kids, school is where they get their only meal of the day. Most kids arrive at school having eaten nothing at all.",
+    text: "For some kids, school is where they get their only meal of the day. Many kids arrive at school having eaten nothing at all.",
   },
   {
     title: "One goal, shared with rugby",
     text: "The football team shares its training space and a goal with the rugby team. Finishing drills are often impossible when both teams are using the field.",
   },
   {
-    title: "One coach, no cover",
-    text: "One coach leads every session and organises the matches. There's no budget for a coaching licence, and when he's away, no one can take over. So training is often cancelled.",
+    title: "One coach for four teams",
+    text: "He leads every session and organises the matches. When he's away, training is often cancelled.",
   },
   {
-    title: "Three drills, every session",
+    title: "The same three drills",
     text: "One finishing drill, one passing drill and one positioning drill. Every session looks the same, with no structured development programme for the teams.",
   },
   {
@@ -242,11 +242,12 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
         <span class="here-tag">We are here</span>
       </div>
       <div class="body reveal">
-        <h2>To start in April, we need {euro(budget.total)} before selection day.</h2>
+        <h2>The first season starts with {euro(budget.total)}.</h2>
         <p class="lead">
-          Stichting Samba Street is registered in the Netherlands this month. With your help, all of
-          this is ready for the first day of training:
+          Samba Street is being registered in the Netherlands this month. Now we're getting
+          everything ready for the first season at Nkazimlo Primary School.
         </p>
+        <p class="lead">Before the first training session, we need the essentials:</p>
         <ul class="needs">
           {
             budget.items.map((i) => (
