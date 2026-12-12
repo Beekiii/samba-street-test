@@ -98,10 +98,10 @@ export const SEASONS: Season[] = [
     ],
     holidays: ["2027-04-26", "2027-04-27", "2027-05-01", "2027-06-16", "2027-08-09", "2027-09-24", "2027-12-16"],
     album: [
-      { first: 1, name: "April", text: "Selection day and the first training" },
-      { first: 11, name: "April to June", text: "The first two tournaments" },
-      { first: 21, name: "July to September", text: "After the winter holidays" },
-      { first: 26, name: "October to December", text: "The end of the season" },
+      { first: 1, name: "April", text: "The New Wave" },
+      { first: 11, name: "April – June", text: "The first whistle" },
+      { first: 21, name: "July – September", text: "The second half" },
+      { first: 26, name: "October – December", text: "The final whistle" },
     ],
   },
 ];

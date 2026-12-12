@@ -65,7 +65,7 @@ To start a new season (for example season two, in 2028):
 2. Add its tournaments at the bottom of `TOURNAMENTS`. The tickets only show the tournaments of the current season. Keep the older ones, because the numbers in `data/games.csv` count from the first tournament.
 3. Change the line in the opening photo: `overview` in `src/pages/index.astro`. A finished season becomes one moment: `{ season: "Season one", when: "2027", what: "Look back →", href: "#season-1" }`.
 4. Update the story on the homepage (the dates, the texts and the two rows of weeks are about 2027).
-5. Make the places of the new album: copy the 30 files of the last season in `src/content/album/`, change `season` and the names, and take out `photo`, `video`, `date` and `text`. Every row of five needs exactly one sticker with `wide: true`. The parts of the album (April, April to June, …) are in `album` in `SEASONS`.
+5. Make the places of the new album: copy the 30 files of the last season in `src/content/album/`, change `season` and the names, and take out `photo`, `video`, `date` and `text`. Every row of five needs exactly one sticker with `wide: true`. The parts of the album (April, April – June, …) are in `album` in `SEASONS`.
 
 The cover photo goes in `src/assets/site/` (JPG).
 
