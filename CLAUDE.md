@@ -62,7 +62,7 @@ The website's job from December 2026: **fundraising in the Netherlands** (indivi
 - **Test site:** https://test.sambastreet.charity, from the repo `Beekiii/samba-street-test` (git remote `test`, update with `git push test fundraising:main`; since 2026-12-11 the user wants every approved change put there without asking again). The repo variable `NOINDEX=1` makes `BaseLayout` add a noindex tag. DNS: `CNAME test → beekiii.github.io.` at Namecheap.
 - **Going live:** only after the registration. Fill in `FOUNDATION` and `DONATE_LINKS`, then merge `fundraising` into `main` (steps in README). Afterwards delete the test repo and its DNS record. Don't claim ANBI status before the Belastingdienst grants it.
 - **Second text check** (2026-12-12): small corrections went in. The user chose to keep "We spent two weeks at Nkazimlo Primary School" and "Seven are already on board" as they are, so don't raise those again. The user saw the training in November themselves (which team it was doesn't matter, don't ask again); the under-14s' league ended in July 2026.
-- **The whole homepage was gone through** with the user on 2026-12-12: November to the final whistle mostly in the user's words, the rest (2028, the seasons, the budget line, the donate block, funds, companies and clubs) are my suggestions, all approved. The €20 per player is worked out from `MONTHLY_BUDGET` and the number of players. There is no project plan for funds yet; the user knows and will make one when a fund asks.
+- **The whole homepage was gone through** with the user on 2026-12-12: November to the final whistle mostly in the user's words, the rest (2028, the seasons, the budget line, the donate block, funds, companies and clubs) are my suggestions, all approved. The €20 per player is worked out from `MONTHLY_BUDGET` and the number of players. The text of `/donate/thank-you/` waits until donations work, the details on `/foundation/` until the registration (the user, 2026-12-13). There is no project plan for funds yet; the user knows and will make one when a fund asks.
 - **Dates in the timeline** (the user, 2026-12-13): the year only shows when it changes (November 2026, December, April 2027, April – November, December, 2028). The small timeline in the hero keeps its years.
 - **The six observations in November** are at most two lines each on a laptop (the user, 2026-12-13). The order is the user's too: the goal comes last, right after the three drills, because without it they often can't do one of the three.
 - **November section rewritten** by the user (2026-12-12). Small changes from me: "kids", "under-10s" like the rest of the page, the coach's missing licence is left out, the assistant coach (who is already at the school) isn't mentioned because the text would get too long, so don't write that no one can take over, and "They can come to every training session" instead of "train for weeks" (the next lines say they only train two weeks a year).
@@ -90,7 +90,8 @@ Header and footer are shared components (`src/components/SiteHeader.astro`, `Sit
 - Name the place as **"Khayelitsha, Cape Town"**: schools know Khayelitsha, sponsors know Cape Town.
 - Plain, specific sentences. Avoid stock charity lines ("more than a game", "beyond the pitch") and don't repeat "free" where the page already says it.
 - The user wants critical feedback on their text before it goes in: point out improvements first, then implement.
-- Keep the Wikimedia photo credit in the footer as it is (the user decided).
+- No photo credits in the footer: the user had the line removed on 2026-12-13, knowing about the licence. Don't put it back. The Wikimedia photo is the only one whose licence asks for a credit, so replace that one first.
+- **Play with words.** The user loves it when titles and names play with football language and come back elsewhere: "The first whistle." and "The final whistle.", "The New Wave." and "The next wave.", and stickers that answer the November section ("More than two balls", "Drill number four").
 
 ## Partnership details (confirmed Oct 2026, updated Dec 2026)
 
@@ -126,7 +127,7 @@ Header and footer are shared components (`src/components/SiteHeader.astro`, `Sit
 
 ## Photos
 
-Temporary stock photos in `src/assets/site/` (on the `fundraising` branch; `public/images/` on `main`), until we have our own. The up-to-date list with sources and licences is in the **Photos table in README.md**. The Khayelitsha centre photo comes from Wikimedia (CC BY-SA) and **needs a credit**, which is in the homepage footer. Remove that credit once the photo is replaced. Only use photos of children with written permission from their parents.
+Temporary stock photos in `src/assets/site/` (on the `fundraising` branch; `public/images/` on `main`), until we have our own. The up-to-date list with sources and licences is in the **Photos table in README.md**. The Khayelitsha centre photo comes from Wikimedia (CC BY-SA) and its licence asks for a credit; the footer line was removed at the user's request, so replace this photo first. Only use photos of children with written permission from their parents.
 
 Photo choices (Oct 2026): the user keeps the hero, the girl on the pitch in How it works, the About photos and the Tournaments goalkeeper photo. Training (team drill) and Gear (boy pulling up his socks) were replaced because the old ones didn't match the text.
 
