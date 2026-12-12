@@ -9,7 +9,7 @@ import BudgetSplit from "../components/BudgetSplit.astro";
 import Tournaments from "../components/Tournaments.astro";
 import { CONTACT_EMAIL, SEASONS } from "../site";
 import { getPublishedPosts, postUrl, formatDate, isoDate } from "../journal";
-import { startBudget, monthlyBudget, goal, euro, trainingWeeks } from "../transparency";
+import { startBudget, monthlyBudget, goal, euro, trainingWeeks, currentSeason } from "../transparency";
 import { money } from "../dashboard/finances";
 
 import hero from "../assets/site/hero.jpg";
@@ -23,6 +23,7 @@ import tournament from "../assets/site/tournament.jpg";
 // Numbers from src/site.ts and the CSV files in data/.
 const budget = startBudget();
 const monthly = monthlyBudget();
+const perPlayer = euro(monthly.total / currentSeason.players);
 const progress = await goal();
 
 // Latest journal posts, shown once there are any.
@@ -360,8 +361,10 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
         <span class="label">Growing</span>
       </div>
       <div class="body reveal">
-        <h2>Then the next team<span class="dot">.</span></h2>
-        <p class="lead">We grow step by step, once one team trains consistently.</p>
+        <h2>The next wave<span class="dot">.</span></h2>
+        <p class="lead">
+          First, one team that trains every week. Once that works, the next team can follow.
+        </p>
       </div>
     </article>
 
@@ -369,10 +372,10 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     <section class="block" id="seasons" aria-labelledby="seasons-title">
       <p class="label">The seasons</p>
       <div class="reveal">
-        <h2 id="seasons-title">Every season gets its own programme<span class="dot">.</span></h2>
+        <h2 id="seasons-title">Follow every season<span class="dot">.</span></h2>
         <p class="lead">
-          Season one fills up from April 2027: every training session, every tournament, and a sticker
-          album with the photos and videos.
+          Every season has its own match programme, with the training sessions, the tournament winners
+          and a sticker album of photos and videos. Season one fills up from April 2027.
         </p>
         <Programmes />
       </div>
@@ -403,7 +406,9 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
       <p class="label">Where it goes</p>
       <div class="reveal">
         <h2 id="budget-title">{euro(monthly.total)} a month keeps the season going<span class="dot">.</span></h2>
-        <p class="lead">This is how it's divided, every month of the season.</p>
+        <p class="lead">
+          That's {perPlayer} a month for each player. This is what it pays for:
+        </p>
         <div class="budget">
           <BudgetSplit />
         </div>
@@ -415,8 +420,8 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
   <section class="give" id="donate">
     <div class="wrap give-inner">
       <div>
-        <h2>The season starts in April<span class="dot">.</span></h2>
-        <p class="sub">Help it start on time, and keep it going all year with a monthly gift.</p>
+        <h2>Help us blow the first whistle<span class="dot">.</span></h2>
+        <p class="sub">Your gift helps the season start in April. A monthly gift keeps it going all year.</p>
       </div>
       <DonateBox tone="dark" />
     </div>
@@ -428,21 +433,21 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     <div class="partner-grid">
       <div>
         <h3>Funds</h3>
-        <p>Project plan and budget on request.</p>
+        <p>We'll send you the project plan and the budget.</p>
         <a class="btn-line" href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Samba Street: support from a fund")}`}
           >Get in touch →</a
         >
       </div>
       <div>
         <h3>Companies</h3>
-        <p>Support the academy as a company.</p>
+        <p>Pay for part of the season, like the balls, the shirts or a tournament.</p>
         <a class="btn-line" href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Samba Street: support from a company")}`}
           >Get in touch →</a
         >
       </div>
       <div>
         <h3>Football clubs</h3>
-        <p>Bring your club and its members on board.</p>
+        <p>Raise money with your members, for example on a match day.</p>
         <a class="btn-line" href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Samba Street: support from a football club")}`}
           >Get in touch →</a
         >
