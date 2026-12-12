@@ -56,28 +56,28 @@ const currentProgramme = `#season-${SEASONS.length}`;
 
 const observations = [
   {
-    title: "Two balls for everyone",
-    text: "So during training, many kids stand on the side, watching.",
+    title: "Two balls for 80 players",
+    text: "With just two balls shared across four teams, many kids spend training waiting on the sidelines instead of getting time on the ball.",
   },
   {
     title: "One meal a day, sometimes none",
-    text: "Many kids come to school on an empty stomach.",
+    text: "For some kids, school is where they get their only meal of the day. Most kids arrive at school having eaten nothing at all.",
   },
   {
     title: "One goal, shared with rugby",
-    text: "The football team trains right through the rugby team. Finishing drills often can't happen.",
+    text: "The football team shares its training space and a goal with the rugby team. Finishing drills are often impossible when both teams are using the field.",
   },
   {
-    title: "One coach, no licence",
-    text: "He runs every session and arranges the matches. There's no budget for a licence, and with only one coach, training is often cancelled.",
+    title: "One coach, no cover",
+    text: "One coach leads every session and organises the matches. There's no budget for a coaching licence, and when he's away, no one can take over. So training is often cancelled.",
   },
   {
-    title: "Three drills",
-    text: "One for finishing, one for passing, one for positions. Every session looks exactly the same.",
+    title: "Three drills, every session",
+    text: "One finishing drill, one passing drill and one positioning drill. Every session looks the same, with no structured development programme for the teams.",
   },
   {
     title: "No cones, ladders or bibs",
-    text: "Car tyres stand in for cones, but they're too big for passing drills. One team takes off their shirts to tell the teams apart.",
+    text: "Car tyres sometimes stand in for cones, but they're too big for passing drills. Without bibs, players sometimes have to take off their shirts to tell the teams apart.",
   },
 ];
 
@@ -160,9 +160,8 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
         <h2>Four teams. Two balls. One coach.</h2>
         <p class="lead">
           We spent two weeks at Nkazimlo Primary School in Khayelitsha, one of the largest
-          townships in South Africa. The school has four teams, boys under 10, under 12, under 14
-          and girls under 14: about 80 kids. There are plenty of players, but the teams are short of
-          almost everything else.
+          townships in South Africa. The passion for football is there. But the resources, equipment
+          and support needed to develop these teams are not.
         </p>
         <div class="photos">
           <figure class="big">
@@ -212,9 +211,10 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
           <p>No boots, no match.</p>
         </figure>
         <p class="lead">
-          Most kids have boots with holes and missing studs. Some train in socks or sneakers. At
-          matches, kids without football boots aren't allowed to play, so many of them spend match
-          day on the sideline.
+          Most kids have football boots, but many pairs are worn out, with holes and missing studs.
+          Others train in socks or sneakers. Without proper football boots, some aren't allowed to
+          take part in matches. They can come to every training session, only to watch from the
+          sidelines when match day comes.
         </p>
         <div class="weeks">
           <p class="label">
@@ -226,9 +226,10 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
             {months.map((m) => <span style={m.style}>{m.label}</span>)}
           </div>
           <p class="weeks-cap">
-            <strong>2 of 52 weeks.</strong> The teams only train when a match is coming up. For the under-10s
-            and under-12s, that's the two weeks before their only tournament of the year. The
-            <span class="nowrap">under-14s'</span> league ended in July, and they haven't trained since.
+            <strong>Just 2 of 52 weeks.</strong> The <span class="nowrap">under-10s</span> and
+            <span class="nowrap">under-12s</span> only train in the two weeks leading up to their annual
+            tournament. The <span class="nowrap">under-14s'</span> league ended in July, and since then
+            they haven't trained at all.
           </p>
         </div>
       </div>
