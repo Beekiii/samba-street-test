@@ -7,9 +7,9 @@ import DonateBox from "../components/DonateBox.astro";
 import Programmes from "../components/Programmes.astro";
 import BudgetSplit from "../components/BudgetSplit.astro";
 import Tournaments from "../components/Tournaments.astro";
-import { CONTACT_EMAIL, SEASONS, TOURNAMENTS } from "../site";
+import { CONTACT_EMAIL, SEASONS } from "../site";
 import { getPublishedPosts, postUrl, formatDate, isoDate } from "../journal";
-import { startBudget, monthlyBudget, goal, euro, trainingWeeks, currentSeason, seasonYear } from "../transparency";
+import { startBudget, monthlyBudget, goal, euro, trainingWeeks, currentSeason } from "../transparency";
 import { money } from "../dashboard/finances";
 
 import hero from "../assets/site/hero.jpg";
@@ -25,13 +25,6 @@ const budget = startBudget();
 const monthly = monthlyBudget();
 const perPlayer = euro(monthly.total / currentSeason.players);
 const progress = await goal();
-
-// The months of this season's tournaments: "April – October 2027". In the narrow date column
-// it breaks after the dash.
-const tournamentDates = TOURNAMENTS.map((t) => t.date).filter((d) => d.startsWith(`${seasonYear(currentSeason)}-`));
-const monthName = (date: string) =>
-  new Date(`${date.slice(0, 7)}-01T00:00:00Z`).toLocaleString("en-GB", { month: "long", timeZone: "UTC" });
-const tournamentMonths = `${monthName(tournamentDates[0])} – ${monthName(tournamentDates[tournamentDates.length - 1])}\u00a0${seasonYear(currentSeason)}`;
 
 // Latest journal posts, shown once there are any.
 const posts = (await getPublishedPosts()).slice(0, 3);
@@ -65,15 +58,15 @@ const currentProgramme = `#season-${SEASONS.length}`;
 const observations = [
   {
     title: "Two balls for 80 players",
-    text: "With just two balls shared across four teams, many kids spend training waiting on the sidelines instead of getting time on the ball.",
+    text: "Many kids spend training on the sidelines, waiting for their turn on the ball.",
   },
   {
     title: "One meal a day, sometimes none",
-    text: "For some kids, school is where they get their only meal of the day. Many kids arrive at school having eaten nothing at all.",
+    text: "Many kids arrive at school on an empty stomach. For some, their only meal is the one at school.",
   },
   {
     title: "One goal, shared with rugby",
-    text: "The football team shares its training space and a goal with the rugby team. Finishing drills are often impossible when both teams are using the field.",
+    text: "When both teams are on the field, finishing drills are often impossible.",
   },
   {
     title: "One coach for four teams",
@@ -81,11 +74,11 @@ const observations = [
   },
   {
     title: "The same three drills",
-    text: "One finishing drill, one passing drill and one positioning drill. Every session looks the same, with no structured development programme for the teams.",
+    text: "One for finishing, one for passing, one for positioning. That's the whole training programme.",
   },
   {
     title: "No cones, ladders or bibs",
-    text: "Car tyres sometimes stand in for cones, but they're too big for passing drills. Without bibs, players sometimes have to take off their shirts to tell the teams apart.",
+    text: "Sometimes car tyres stand in for cones, and players take off their shirts to tell the teams apart.",
   },
 ];
 
@@ -158,6 +151,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
   </header>
 
   <main class="wrap" id="story">
+    <!-- The dates only show the year when it changes. -->
     <!-- November 2026: what we saw -->
     <article class="item">
       <div class="when">
@@ -246,7 +240,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     <!-- December 2026: we are here -->
     <article class="item here" id="now">
       <div class="when">
-        <p class="month">December 2026</p>
+        <p class="month">December</p>
         <span class="here-tag">We are here</span>
       </div>
       <div class="body reveal">
@@ -326,7 +320,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
 
     <article class="item" id="tournaments">
       <div class="when">
-        <p class="month">{tournamentMonths}</p>
+        <p class="month">April – November</p>
         <span class="label">Tournaments, every&nbsp;two&nbsp;months</span>
       </div>
       <div class="body reveal">
@@ -350,7 +344,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
 
     <article class="item">
       <div class="when">
-        <p class="month">December 2027</p>
+        <p class="month">December</p>
         <span class="label">End of the school year</span>
       </div>
       <div class="body reveal">
