@@ -151,6 +151,7 @@ const shirt = "M15 4 L4.5 9.5 L8 20 L13 18.2 L13 44 L35 44 L35 18.2 L40 20 L43.5
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 14px;
+    container-type: inline-size;
   }
 
   /* A ticket: the date on top, the stub under a perforated line with a notch on each side. */
@@ -205,7 +206,8 @@ const shirt = "M15 4 L4.5 9.5 L8 20 L13 18.2 L13 44 L35 44 L35 18.2 L40 20 L43.5
   }
   .big {
     margin: 34px 0 0 -4px;
-    font-size: 5.2rem;
+    /* A bit smaller in a narrow window, so four tickets always fit. */
+    font-size: min(5.2rem, 15.5cqw - 29px);
     font-weight: 500;
     line-height: 0.86;
     letter-spacing: -0.04em;
