@@ -55,7 +55,6 @@ export type Contact = {
   captain?: boolean;
   steps?: Step[];
   brings?: string;
-  picture?: string;
   history?: { date: string; stage: Stage; turn: Turn; next: string }[];
 };
 
@@ -384,7 +383,6 @@ export function numbers(f: Funding, now: string) {
     supporters: from("supporters"),
     sponsors: from("sponsors"),
     corrections: sum(f.corrections.filter((c) => c.date <= now), (c) => c.amount),
-    promised: sum(f.gifts.filter((g) => !g.from && !isDonor(g) && !stopped(g, now)), (g) => g.amount),
     toHalf: Math.max(0, half - bank),
     toGoal: Math.max(0, goal - bank),
     toFind: Math.max(0, goal - onKickoff),

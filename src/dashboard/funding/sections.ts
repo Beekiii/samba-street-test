@@ -32,7 +32,7 @@ export function top(f: Funding, n: Numbers, today: string, hour: number, goal: s
     <p class="tools">${undo ? `<button type="button" data-do="undo" title="Undo: ${esc(undo)}">Undo</button>` : ""}<a href="/dashboard">Finances</a></p>
     <h1>${goal ? `Goal! ${esc(goal)}` : headline(n)}${dot}</h1>
     <div class="figs num">
-      <a href="#twelfth-man"><b>${n.paying.length} of ${f.plan.donors}</b><span>monthly donors${n.saidYes.length ? `, ${n.saidYes.length}${n.paying.length ? " more" : ""} said yes` : ""}</span></a>
+      <a href="#twelfth-man"><b>${n.paying.length} of ${f.plan.donors}</b><span>monthly donors</span></a>
       <a href="#bank"><b>${eur(n.bank)}</b><span>in the bank, of ${eur(n.goal)}</span></a>
       <div><b>${kickoff[0]}</b><span>${kickoff[1]}</span></div>
     </div>`;
@@ -90,7 +90,7 @@ function bankText(f: Funding, n: Numbers) {
   if (n.bank >= n.half) return `Door-to-door stays on the bench. ${atKickoff}`;
   if (!n.onHalf) {
     const money = f.opening.find((s) => s.id === "bank")?.done ? "" : " Until there's a bank account it stays on the spot.";
-    return `Halfway is ${eur(n.half)}, and the ball has to be over the line on ${half}.${money}${n.promised ? ` ${eur(n.promised)} is promised.` : ""}`;
+    return `Halfway is ${eur(n.half)}, and the ball has to be over the line on ${half}.${money}`;
   }
   return n.onHalf >= n.half
     ? `If nothing changes there's ${eur(n.onHalf)} on ${half}: over the line, so door-to-door stays on the bench. ${atKickoff.replace("If nothing changes there's", "That makes")}`
@@ -220,16 +220,17 @@ const onDay = (date: string, today: string) => {
   return /^(Today|Tomorrow)$|late$/.test(name) ? lower(name) : `on ${name.replace(" ", "\u00a0")}`;
 };
 
-export function last(f: Funding, n: Numbers, today: string, boots: string) {
+export function last(f: Funding, n: Numbers, today: string, pictures: { kit: string; boots: string }) {
   const boss = captain(f);
   const steps = boss?.steps ?? [];
   const now = currentStep(steps);
   const gone = f.contacts.find((c) => c.captain && c.stage === "out");
-  const captainBlock = boss
-    ? `<p class="sub">${esc(boss.name)} ${boss.stage === 4 ? `brings ${esc(lower(boss.brings || "the gear"))}` : "could bring the gear"}. Doesn't count towards the ${eur(n.goal)}.</p>
-      <div class="cap${boss.picture ? "" : " plain"}">${boss.picture ? `<img src="/dashboard/funding/${esc(boss.picture)}" alt="The match shirt with ${esc(boss.name)} on the front">` : ""}
-      <ul class="steps num">${steps.map((s) => `<li class="${s.done ? "" : s === now ? "now" : "wait"}"><button type="button" data-gear="${s.id}" title="${s.done ? "Click if it isn't done after all" : "Click when it's done"}">${esc(s.name)}${s.done ? done(s.done) : s === now ? `<span class="flag"><i>${boss.turn === "us" && boss.due ? dayName(boss.due, today) : "Now"}</i><i>Done?</i></span>` : ""}</button></li>`).join("")}</ul></div>`
-    : `<p class="sub">The armband is free${gone ? `: ${esc(gone.name)} said no` : ""}.</p><p>Whoever pays for the gear wears it. Open the card of a club or business on the pitch to hand it over.</p>`;
+  const captainText = boss
+    ? `<p class="sub">${esc(boss.name)} ${boss.stage === 4 ? `brings ${esc(lower(boss.brings || "the gear"))}` : "could bring the gear"}. Doesn't count towards the ${eur(n.goal)}.</p>`
+    : `<p class="sub">The armband is free${gone ? `: ${esc(gone.name)} said no` : ""}.</p>`;
+  const captainSteps = boss
+    ? `<ul class="steps num">${steps.map((s) => `<li class="${s.done ? "" : s === now ? "now" : "wait"}"><button type="button" data-gear="${s.id}" title="${s.done ? "Click if it isn't done after all" : "Click when it's done"}">${esc(s.name)}${s.done ? done(s.done) : s === now ? `<span class="flag"><i>${boss.turn === "us" && boss.due ? dayName(boss.due, today) : "Now"}</i><i>Done?</i></span>` : ""}</button></li>`).join("")}</ul>`
+    : "<p>Whoever pays for the gear wears it. Open the card of a club or business on the pitch to hand it over.</p>";
 
   const step = currentStep(f.opening);
   const opened = isRegistered(f);
@@ -241,7 +242,8 @@ export function last(f: Funding, n: Numbers, today: string, boots: string) {
     : enough ? "Stays on the bench."
       : door?.stage ? "On the pitch." : `Can come on: on ${day(f.plan.half)} there was ${eur(n.onHalf)}, not ${eur(n.half)}.`;
   return `<div>
-      <h2 class="mid">The captain${dot}</h2>${captainBlock}
+      <h2 class="mid">The captain${dot}</h2>${captainText}
+      <div class="cap"><img src="${pictures.kit}" alt="The home shirt of Samba Street">${captainSteps}</div>
     </div>
     <div>
       <h2 class="mid">Before anyone can play${dot}</h2>
@@ -252,7 +254,7 @@ export function last(f: Funding, n: Numbers, today: string, boots: string) {
     <div>
       <h2 class="mid">The substitute${dot}</h2>
       <p class="sub">Door-to-door.</p>
-      <img class="boots" src="${boots}" alt="" loading="lazy">
+      <img class="boots" src="${pictures.boots}" alt="" loading="lazy">
       <p>${substitute}${door?.next && door.turn ? ` ${door.turn === "us" ? `First: ${esc(lower(door.next))}${door.due ? `, ${onDay(door.due, today)}` : ""}.` : `${esc(door.next)}.`}` : ""}</p>
       ${door ? '<p class="more"><button type="button" data-open="door" data-kind="contact">Open the card</button></p>' : ""}
     </div>`;

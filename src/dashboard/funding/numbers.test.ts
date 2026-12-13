@@ -49,7 +49,7 @@ test("the bank now, on the halfway day and at kick-off", () => {
   const n = numbers(f, "2027-02-22");
   assert.deepEqual([n.supporters, n.sponsors, n.corrections, n.bank], [25, 165, -2.35, 187.65]);
   assert.deepEqual([n.onHalf, n.onKickoff, n.toFind], [212.65, 237.65, 762.35]);
-  assert.deepEqual([n.goal, n.half, n.promised], [1000, 500, 100]);
+  assert.deepEqual([n.goal, n.half], [1000, 500]);
   assert.deepEqual([n.paying.length, n.saidYes.length, n.left], [1, 1, 8]);
   // Looking back later, the amount of 1 March is still what it was on that day.
   assert.equal(numbers(f, "2027-03-20").onHalf, 212.65);

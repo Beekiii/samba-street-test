@@ -6,12 +6,14 @@ import { getImage } from "astro:assets";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import bootsPhoto from "../../assets/site/boots.jpg";
 import { SITE_NAME } from "../../site";
+import kitPhoto from "./shirt.webp"; // the home shirt from brand/kits-city-life.png
 
 const boots = await getImage({ src: bootsPhoto, width: 900 });
+const kit = await getImage({ src: kitPhoto, width: 510 });
 ---
 
 <BaseLayout title={`The ball is at your feet – ${SITE_NAME}`} noindex>
-  <main id="funding" class="funding" data-boots={boots.src}>
+  <main id="funding" class="funding" data-boots={boots.src} data-kit={kit.src}>
     <div id="notice" class="notice" role="status" hidden></div>
     <header id="top" class="wide top"></header>
     <div class="wide play">
@@ -1139,9 +1141,6 @@ const boots = await getImage({ src: bootsPhoto, width: 900 });
     grid-template-columns: 170px 1fr;
     gap: 26px;
     align-items: center;
-  }
-  .cap.plain {
-    grid-template-columns: 1fr;
   }
   .cap img {
     width: 170px;

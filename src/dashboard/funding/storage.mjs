@@ -87,14 +87,12 @@ async function body(req) {
   }
 }
 
-/** Adds /dashboard/funding/data (and the captain's shirt) to the dev server. */
+/** Adds /dashboard/funding/data to the dev server. */
 export function fundingStorage(server) {
-  server.middlewares.use("/dashboard/funding", async (req, res, next) => {
-    const path = req.url.split("?")[0];
-    if (path !== "/data" && path !== "/captain.png") return next();
-    const send = (status, content, type = "application/json") => {
-      res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store" });
-      res.end(type === "application/json" ? JSON.stringify(content) : content);
+  server.middlewares.use("/dashboard/funding/data", async (req, res) => {
+    const send = (status, content) => {
+      res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(content));
     };
     try {
       // Only this page, on this laptop. Other websites open in the same browser get nothing.
@@ -102,11 +100,6 @@ export function fundingStorage(server) {
       if (!["localhost", "127.0.0.1", "[::1]"].includes(host.replace(/:\d+$/, ""))) throw new Trouble(403, "Only on this laptop.");
       if (origin && origin !== `http://${host}`) throw new Trouble(403, "Only from the dashboard itself.");
 
-      if (path === "/captain.png") {
-        const file = join(FOLDER, "captain.png");
-        if (!existsSync(file)) throw new Trouble(404, "No picture.");
-        return send(200, readFileSync(file), "image/png");
-      }
       if (req.method === "GET") return send(200, read());
       if (req.method !== "PUT" || !origin) throw new Trouble(405, "Only the dashboard can save.");
       send(200, save(await body(req)));

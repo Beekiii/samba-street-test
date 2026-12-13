@@ -215,7 +215,7 @@ function render() {
   part("bank").innerHTML = sections.bank(data, n, now, showAllEuros);
   part("twelfth-man").innerHTML = sections.twelfthMan(data, n, now);
   part("stats").innerHTML = sections.stats(n);
-  part("last").innerHTML = sections.last(data, n, now, root.dataset.boots!);
+  part("last").innerHTML = sections.last(data, n, now, { kit: root.dataset.kit!, boots: root.dataset.boots! });
   renderPlay(n);
   renderDialog();
 }
