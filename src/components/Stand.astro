@@ -1,0 +1,978 @@
+---
+// The stand: a seat for everyone who gives monthly, and advertising boards for businesses.
+// A free seat or board opens a ticket to fill in. The settings are in src/site.ts, the names
+// and logos in data/ (see src/stand.ts).
+import { CONTACT_EMAIL, STAND } from "../site";
+import { boards, seats } from "../stand";
+import { currentSeason, euro, seasonYear } from "../transparency";
+
+const year = seasonYear(currentSeason);
+const price = euro(STAND.boardPrice);
+const all = seats();
+const taken = all.filter((s) => s.name).length;
+const soldOut = !all.some((s) => s.free);
+
+// ---------- The drawing ----------
+// A seat is drawn in a box of 110 by 88: the back, with the name on it, and the seat itself.
+const BACK = "M9 12 Q10 1 22 1 H88 Q100 1 101 12 L105 60 H5 Z";
+const PAN = "M3 64 H107 L102 83 Q101 87 96 87 H14 Q9 87 8 83 Z";
+const round = (n: number) => Number(n.toFixed(1));
+
+type Drawing = {
+  name: string;
+  perRow: number;
+  /** How much smaller every row is than the one in front of it. */
+  shrink: number;
+  /** The distance between two rows, and between two seats. */
+  rise: number;
+  gap: number;
+  /** The width of the stairs after every five seats. */
+  aisle: number;
+  /** How far a row sticks out on both sides. */
+  edge: number;
+  /** The largest text on a seat. */
+  text: number;
+};
+
+/** Places every seat, row by row from the front. The front row stands at height 0. */
+function draw({ perRow, rise, gap, aisle, edge, ...d }: Drawing) {
+  const width = perRow * 110 + (perRow - 1) * gap + (perRow / 5 - 1) * (aisle - gap) + 2 * edge;
+  let y = 0;
+  let top = 0;
+  const rows = Array.from({ length: all.length / perRow }, (_, r) => {
+    const scale = d.shrink ** r;
+    const left = width / 2 - (width / 2 - edge) * scale;
+    const row = {
+      y: round(y),
+      from: round(left - edge * scale),
+      to: round(width - left + edge * scale),
+      stairs: aisle ? [25, 50, 75].map((up) => round(y - up * scale)) : [],
+      stairsFrom: round(width / 2 - (aisle / 2 - 12) * scale),
+      stairsTo: round(width / 2 + (aisle / 2 - 12) * scale),
+      seats: all.slice(r * perRow, (r + 1) * perRow).map((seat, i) => {
+        const x = left + (i * (110 + gap) + Math.floor(i / 5) * (aisle - gap)) * scale;
+        return { ...seat, transform: `translate(${round(x)} ${round(y - 93 * scale)}) scale(${scale.toFixed(3)})` };
+      }),
+    };
+    top = y - 93 * scale;
+    y -= rise * scale;
+    return row;
+  });
+  return { ...d, rows, viewBox: `0 ${round(top - 2)} ${round(width)} ${round(4 - top)}` };
+}
+
+// Phones and tablets get five seats in a row instead of ten.
+const drawings = [
+  draw({ name: "wide", perRow: 10, shrink: 0.933, rise: 110, gap: 12, aisle: 96, edge: 26, text: 23 }),
+  draw({ name: "tall", perRow: 5, shrink: 0.98, rise: 106, gap: 11, aisle: 0, edge: 7, text: 24 }),
+];
+
+// The width of a letter in Inter Tight 600, as a share of the font size, rounded up.
+const LETTERS: [RegExp, number][] = [
+  [/[ijlI.,' ]/, 0.29],
+  [/[frt-]/, 0.41],
+  [/[mw]/, 0.87],
+  [/[MW]/, 0.97],
+  [/[A-Z]/, 0.74],
+  [/[\x20-\xff]/, 0.6],
+];
+const widthOf = (text: string) =>
+  [...text].reduce((n, letter) => n + (LETTERS.find(([group]) => group.test(letter))?.[1] ?? 1.1), 0);
+
+/** A name, as large as it fits on the back of a seat. Two words can go on two lines. */
+function nameLines(name: string, largest: number) {
+  const [first, ...rest] = name.split(/\s+/);
+  const lines = rest.length && name.length > 7 ? [first, rest.join(" ")] : [name];
+  return lines.map((text, i) => ({
+    text,
+    y: lines.length === 1 ? 38 : [27, 49][i],
+    size: round(Math.min(largest, lines.length === 1 ? largest : 22, 91 / widthOf(text))),
+  }));
+}
+
+// ---------- The emails ----------
+// What the tickets send until there is a payment page. The script fills in the {words}.
+const seatMail = `Hi Samba Street,
+
+I'd like a season ticket.
+
+Seat: {number}
+Name on the seat: {name}
+Every month: €{amount}
+
+Please let me know how to pay.
+`;
+const boardMail = `Hi Samba Street,
+
+We'd like to buy an advertising board.
+
+Board: {number}
+Name: {name}
+Price: ${price}, for the whole of ${year}
+
+Our logo is attached. Please let us know how to pay.
+`;
+---
+
+<section class="stand" id="stand" aria-labelledby="stand-title" data-stand>
+  <div class="wrap head">
+    <h2 id="stand-title">
+      {soldOut ? "Sold out" : `${taken} of ${STAND.seats} seats taken`}<span class="dot">.</span>
+    </h2>
+    <p>
+      A season ticket is {euro(STAND.ticket)} a month, or any amount you like. A full stand keeps the
+      whole season going: the coach, the tournaments and food after training.
+      {!soldOut && "Pick a seat and put your name on it."}
+    </p>
+  </div>
+
+  <div class="seats">
+    {
+      drawings.map((d) => (
+        <svg class={d.name} viewBox={d.viewBox} role="group" aria-label={`The stand, with ${STAND.seats} seats`}>
+          {d.rows.map((row) => (
+            <>
+              <line class="step" x1={row.from} x2={row.to} y1={row.y} y2={row.y} />
+              {row.stairs.map((y) => (
+                <line class="step" x1={row.stairsFrom} x2={row.stairsTo} y1={y} y2={y} />
+              ))}
+              {row.seats.map((s) => {
+                const Tag = s.free ? "a" : "g";
+                const link = s.free && {
+                  href: "/donate/",
+                  "data-seat": s.number,
+                  "aria-haspopup": "dialog",
+                  "aria-label": `Seat ${s.number}, free`,
+                };
+                const label = s.name && { role: "img", "aria-label": `Seat ${s.number}, ${s.name}` };
+                return (
+                  <Tag class:list={["seat", { taken: s.name }]} transform={s.transform} {...link} {...label}>
+                    {s.free && <rect class="reach" x="-5" y="-6" width="120" height="100" />}
+                    <path class="back" d={BACK} />
+                    <path class="pan" d={PAN} />
+                    {s.name ? (
+                      nameLines(s.name, d.text).map((line) => (
+                        <text x="55" y={line.y} style={`font-size: ${line.size}px`}>
+                          {line.text}
+                        </text>
+                      ))
+                    ) : (
+                      <text x="55" y="39">
+                        {s.number}
+                      </text>
+                    )}
+                    {s.free && (
+                      <text class="yours" x="55" y="39" aria-hidden="true">
+                        Yours?
+                      </text>
+                    )}
+                  </Tag>
+                );
+              })}
+            </>
+          ))}
+        </svg>
+      ))
+    }
+  </div>
+
+  <ul class="boards" style={`--boards: ${STAND.boards.length}`}>
+    {
+      boards().map((b) => (
+        <li class:list={{ middle: b.number === Math.ceil(STAND.boards.length / 2) }}>
+          {b.name ? (
+            <div class="board sold">
+              {b.logo ? <img src={b.logo} alt={b.name} loading="lazy" /> : <strong>{b.name}</strong>}
+            </div>
+          ) : (
+            <a
+              class="board"
+              href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Advertising board ${b.number}`)}`}
+              data-board={b.number}
+              aria-haspopup="dialog"
+            >
+              <strong>Your {b.idea} here</strong>
+              <span class="num">{price}</span>
+            </a>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+
+  <div class="grass">
+    <p class="wrap">
+      {
+        soldOut ? (
+          <>
+            Standing room only. <a href="/donate/">Give any amount →</a>
+          </>
+        ) : (
+          <>
+            Only here for one match? <a href="/donate/#once">Give once →</a>
+          </>
+        )
+      }
+    </p>
+  </div>
+
+  <dialog
+    class="ticket"
+    aria-labelledby="seat-ticket"
+    data-kind="seat"
+    data-email={CONTACT_EMAIL}
+    data-subject="Seat {number} in the stand"
+    data-body={seatMail}
+  >
+    <form>
+      <div class="stub">
+        <p class="what">Seat</p>
+        <p class="no num" data-number></p>
+        <p class="pen" data-name></p>
+      </div>
+      <div class="main">
+        <p class="label">Season ticket {year}</p>
+        <div class="fill">
+          <h3 id="seat-ticket" tabindex="-1" autofocus>Take your seat<span class="dot">.</span></h3>
+          <label class="field">
+            <span>Name on the seat</span>
+            <input name="name" required maxlength={STAND.nameLength} autocomplete="off" />
+          </label>
+          <p class="hint">A first name or nickname. Everyone can see it.</p>
+          <fieldset>
+            <legend>Every month</legend>
+            <div class="amounts">
+              {
+                STAND.amounts.map((a) => (
+                  <label>
+                    <input type="radio" name="amount" value={a} checked={a === STAND.ticket} />
+                    <span class="num">{euro(a)}</span>
+                  </label>
+                ))
+              }
+              <label>
+                <input type="radio" name="amount" value="own" />
+                <span>Your own</span>
+              </label>
+            </div>
+            <label class="own" hidden>
+              € <input type="number" name="own" min="1" required aria-label="Your own amount in euros" /> a month
+            </label>
+          </fieldset>
+          <p class="hint">Nobody sees the amount. Stop whenever you want.</p>
+        </div>
+        <div class="after">
+          <h3 tabindex="-1">Almost yours<span class="dot">.</span></h3>
+          <p>
+            Your email app opens with your seat and name filled in. Send it, and we'll tell you how to
+            pay. After that, seat <span data-number></span> turns yellow with your name on it.
+          </p>
+          <p class="hint">
+            Nothing opened? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and mention
+            seat <span data-number></span>.
+          </p>
+        </div>
+      </div>
+      <div class="action">
+        <button class="btn fill"><span>Take seat <span data-number></span> →</span></button>
+        <button type="button" class="back-link fill" data-close>Pick another seat</button>
+        <button type="button" class="btn after" data-close>Back to the stand</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog
+    class="ticket"
+    aria-labelledby="board-ticket"
+    data-kind="board"
+    data-email={CONTACT_EMAIL}
+    data-subject="Advertising board {number}"
+    data-body={boardMail}
+  >
+    <form>
+      <div class="stub">
+        <p class="what">Board</p>
+        <p class="no num" data-number></p>
+        <p class="price num">{price}</p>
+      </div>
+      <div class="main">
+        <p class="label">Advertising board {year}</p>
+        <div class="fill">
+          <h3 id="board-ticket" tabindex="-1" autofocus>Your name along the pitch<span class="dot">.</span></h3>
+          <label class="field">
+            <span>Name of your business</span>
+            <input name="name" required maxlength="40" autocomplete="organization" />
+          </label>
+          <p class="look" aria-hidden="true"><strong data-name data-empty="Your name here"></strong></p>
+          <p class="hint">Your logo on this board, for the whole of {year}.</p>
+        </div>
+        <div class="after">
+          <h3 tabindex="-1">Almost yours<span class="dot">.</span></h3>
+          <p>
+            Your email app opens with your board filled in. Attach your logo and send it, and we'll tell
+            you how to pay. After that, your logo goes up on board <span data-number></span>.
+          </p>
+          <p class="hint">
+            Nothing opened? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and mention
+            board <span data-number></span>.
+          </p>
+        </div>
+      </div>
+      <div class="action">
+        <button class="btn fill"><span>Buy board <span data-number></span> →</span></button>
+        <button type="button" class="back-link fill" data-close>Pick another board</button>
+        <button type="button" class="btn after" data-close>Back to the stand</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+
+<script>
+  // A free seat or board opens its ticket. Until there is a payment page, the ticket opens an
+  // email to us with everything filled in. Without JavaScript they are ordinary links.
+  const stand = document.querySelector<HTMLElement>("[data-stand]")!;
+
+  stand.querySelectorAll<HTMLDialogElement>("dialog").forEach((ticket) => {
+    const { kind, email, subject, body } = ticket.dataset as Record<string, string>;
+    const form = ticket.querySelector("form")!;
+    const name = form.querySelector<HTMLInputElement>('[name="name"]')!;
+    const own = form.querySelector<HTMLInputElement>('[name="own"]');
+    let place: HTMLElement | SVGElement;
+
+    // What you type shows on the ticket right away.
+    const update = () => {
+      const copy = ticket.querySelector<HTMLElement>("[data-name]")!;
+      copy.textContent = name.value || (copy.dataset.empty ?? "");
+      if (own) {
+        // Out of use, a wrong amount can't hold up the form.
+        own.disabled = !form.querySelector('[value="own"]:checked');
+        own.closest("label")!.hidden = own.disabled;
+      }
+    };
+    form.addEventListener("input", update);
+    form.addEventListener("change", (e) => {
+      if (own && (e.target as HTMLInputElement).value === "own") own.focus();
+    });
+
+    stand.querySelectorAll<HTMLElement | SVGElement>(`[data-${kind}]`).forEach((link) =>
+      link.addEventListener("click", (e) => {
+        const { metaKey, ctrlKey, shiftKey } = e as MouseEvent;
+        if (metaKey || ctrlKey || shiftKey) return;
+        e.preventDefault();
+        place = link;
+        place.classList.add("mine");
+        form.reset();
+        update();
+        ticket.classList.remove("sent");
+        ticket.querySelectorAll("[data-number]").forEach((el) => (el.textContent = place.dataset[kind]!));
+        ticket.showModal();
+        // With a mouse you can type right away. On a phone the keyboard would cover the ticket.
+        if (matchMedia("(pointer: fine)").matches) name.focus();
+      }),
+    );
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const values: Record<string, string> = {
+        number: place.dataset[kind]!,
+        name: name.value.trim(),
+        amount: own && !own.disabled ? own.value : (form.querySelector<HTMLInputElement>('[name="amount"]:checked')?.value ?? ""),
+      };
+      const fill = (text: string) =>
+        encodeURIComponent(text.replace(/\{(\w+)\}/g, (_, key) => values[key]).replace(/\n/g, "\r\n"));
+      location.href = `mailto:${email}?subject=${fill(subject)}&body=${fill(body)}`;
+      ticket.classList.add("sent");
+      ticket.querySelector<HTMLElement>(".after h3")!.focus();
+    });
+
+    // Closing: the buttons, Escape, or a click next to the ticket.
+    ticket.addEventListener("click", (e) => {
+      if (e.target === ticket || (e.target as Element).closest("[data-close]")) ticket.close();
+    });
+    ticket.addEventListener("close", () => place.classList.remove("mine"));
+  });
+
+  // The handwriting on the ticket is only loaded when someone is about to use it.
+  stand.addEventListener(
+    "click",
+    () => {
+      const font = document.createElement("link");
+      font.rel = "stylesheet";
+      font.href = "https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap";
+      document.head.append(font);
+    },
+    { once: true },
+  );
+</script>
+
+<style>
+  .stand {
+    --free: #0a5848;
+    --edge: #5f9385;
+    --night: #0b1f1a;
+    margin-top: 128px;
+    background: var(--accent);
+    color: #fff;
+  }
+  .stand :focus-visible {
+    outline-color: var(--sun);
+  }
+
+  .head {
+    padding: 56px 0 24px;
+  }
+  h2 {
+    font-size: clamp(3.15rem, 6vw, 5rem);
+    font-weight: 500;
+    line-height: 0.97;
+    letter-spacing: -0.045em;
+    word-spacing: 0.06em;
+    text-wrap: balance;
+  }
+  .head p {
+    margin-top: 16px;
+    max-width: 32em;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.87);
+  }
+
+  /* ---------- The seats ---------- */
+  .seats {
+    width: min(620px, 100% - 24px);
+    margin: 0 auto;
+  }
+  .seats svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .seats .wide {
+    display: none;
+  }
+  .step {
+    stroke: #35796a;
+  }
+  .seat {
+    -webkit-tap-highlight-color: transparent;
+  }
+  a.seat {
+    cursor: pointer;
+  }
+  .reach {
+    fill: transparent;
+  }
+  .back,
+  .pan {
+    fill: var(--free);
+    stroke: var(--edge);
+    stroke-width: 1.2;
+    transition:
+      fill 0.15s,
+      stroke 0.15s;
+  }
+  .seat text {
+    fill: #a9c8be;
+    font-family: var(--font);
+    font-size: 22px;
+    text-anchor: middle;
+    pointer-events: none;
+  }
+  .wide text {
+    font-size: 21px;
+  }
+  .taken .back,
+  .taken .pan {
+    stroke: none;
+  }
+  .taken .back {
+    fill: var(--sun);
+  }
+  .taken .pan {
+    fill: #cfa600;
+  }
+  .taken text {
+    fill: #141414;
+    font-weight: 600;
+  }
+  .seat .yours {
+    opacity: 0;
+    fill: var(--sun);
+    font-weight: 500;
+  }
+  @media (hover: hover) {
+    a.seat:hover .back,
+    a.seat:hover .pan {
+      fill: #0e5d51;
+      stroke: var(--sun);
+    }
+    a.seat:hover text {
+      opacity: 0;
+    }
+    a.seat:hover .yours {
+      opacity: 1;
+    }
+  }
+  .seat:focus-visible {
+    outline: none;
+  }
+  .seat:focus-visible .back,
+  .seat:focus-visible .pan,
+  .mine .back,
+  .mine .pan {
+    stroke: var(--sun);
+    stroke-width: 3;
+  }
+
+  /* ---------- The advertising boards ---------- */
+  /* On phones and tablets three next to each other, with the middle one across the full width. */
+  .boards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    margin: 12px 0 0;
+    padding: 2px 0;
+    list-style: none;
+    background: var(--edge);
+  }
+  .middle {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .board {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    height: 64px;
+    padding: 0 4px;
+    background: var(--night);
+    color: #fff;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+  }
+  .middle .board {
+    height: 88px;
+    font-size: 1.15rem;
+  }
+  .board strong {
+    font-weight: 500;
+    letter-spacing: -0.015em;
+  }
+  .board span {
+    color: var(--sun);
+  }
+  a.board:hover,
+  .board.mine {
+    background: #17352d;
+    box-shadow: inset 0 0 0 2px var(--sun);
+  }
+  a.board:focus-visible {
+    outline-offset: -4px;
+  }
+  .sold {
+    background: #fff;
+    color: var(--accent);
+  }
+  .sold strong {
+    font-weight: 600;
+  }
+  .board img {
+    display: block;
+    width: 104px;
+    max-width: 100%;
+    height: auto;
+    max-height: 44px;
+    object-fit: contain;
+  }
+  .middle .board img {
+    width: 176px;
+  }
+
+  .grass {
+    padding: 22px 0 26px;
+    background: #003a2e;
+    border-top: 5px solid #fff;
+    color: #d7e4df;
+  }
+  .grass a {
+    padding-bottom: 2px;
+    border-bottom: 2px solid var(--sun);
+    color: #fff;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .grass a:hover {
+    color: var(--sun);
+  }
+
+  /* ---------- The tickets ---------- */
+  /* On a phone the ticket slides over the bottom of the page: the yellow stub on top, with a
+     notch on each side of the perforated line. */
+  .ticket {
+    --notch: 10px;
+    width: 100%;
+    max-width: none;
+    max-height: 100dvh;
+    margin: auto 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    overscroll-behavior: contain;
+  }
+  .ticket::backdrop {
+    background: rgba(0, 38, 30, 0.76);
+  }
+  :global(html:has(dialog[open])) {
+    overflow: hidden;
+  }
+  .ticket :focus-visible {
+    outline-color: var(--accent);
+  }
+  .ticket:not(.sent) .after,
+  .ticket.sent .fill {
+    display: none;
+  }
+  .stub {
+    --y: 100%;
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: end;
+    gap: 0 12px;
+    padding: 18px 20px 20px;
+    background: var(--sun);
+    border-bottom: 2px dashed var(--bg);
+  }
+  .stub,
+  .main {
+    mask:
+      radial-gradient(circle var(--notch) at 0 var(--y), #0000 97%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% var(--y), #0000 97%, #000) right / 51% 100% no-repeat;
+  }
+  .main {
+    --y: 0%;
+    margin-top: -1px;
+    padding: 22px 20px 0;
+    background: var(--bg);
+  }
+  .action {
+    display: grid;
+    gap: 16px;
+    margin-top: -1px;
+    padding: 20px 20px 24px;
+    background: var(--bg);
+  }
+  .what {
+    font-size: 1.15rem;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .no {
+    font-size: 4.2rem;
+    font-weight: 500;
+    line-height: 0.74;
+    letter-spacing: -0.06em;
+  }
+  .pen {
+    font-family: "Gochi Hand", var(--font);
+    font-size: 2rem;
+    line-height: 1;
+    color: #0f3f78;
+    text-align: right;
+  }
+  .price {
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    text-align: right;
+  }
+  h3 {
+    margin: 2px 0 18px;
+    font-size: 2rem;
+    font-weight: 500;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+  }
+  h3:focus {
+    outline: none;
+  }
+  .field,
+  .field input {
+    display: block;
+    width: 100%;
+  }
+  .field span,
+  legend {
+    display: block;
+    margin-bottom: 4px;
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .ticket input:not([type="radio"]) {
+    padding: 4px 0;
+    border: 0;
+    border-bottom: 1px solid var(--text);
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 1.35rem;
+  }
+  .ticket input:not([type="radio"]):focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 2px 0 var(--accent);
+  }
+  .hint {
+    margin-top: 8px;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  fieldset {
+    min-width: 0;
+    margin: 18px 0 0;
+    padding: 0;
+    border: 0;
+  }
+  .amounts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .amounts label {
+    position: relative;
+    margin-right: -1px;
+    cursor: pointer;
+  }
+  .amounts input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  .amounts span {
+    display: block;
+    padding: 11px 4px;
+    border: 1px solid #b9b3a5;
+    font-weight: 500;
+    line-height: 1.25;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .amounts span:hover {
+    background: rgba(0, 0, 0, 0.04);
+  }
+  .amounts input:checked + span {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .amounts input:focus-visible + span {
+    position: relative;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .own:not([hidden]) {
+    display: block;
+    margin-top: 14px;
+    font-size: 1.15rem;
+  }
+  .ticket .own input {
+    width: 3.2em;
+    text-align: center;
+    appearance: textfield;
+  }
+  .own input::-webkit-inner-spin-button {
+    appearance: none;
+  }
+  .ticket .btn {
+    justify-content: center;
+    padding: 17px 18px;
+    border: 0;
+    background: var(--text);
+    color: #fff;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .ticket .btn:hover {
+    background: var(--accent);
+  }
+  .back-link {
+    justify-self: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 0.9375rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .after > p:not(.hint) {
+    max-width: 27em;
+    font-size: 1.15rem;
+    line-height: 1.5;
+  }
+  .after .hint {
+    margin-top: 18px;
+  }
+  /* Your board between the two next to it. */
+  .look {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 4.2fr) 1fr;
+    gap: 2px;
+    margin-top: 22px;
+    padding: 2px 0;
+    background: #5f9385;
+  }
+  .look::before,
+  .look::after {
+    content: "";
+    background: #0b1f1a;
+  }
+  .look strong {
+    display: grid;
+    place-content: center;
+    min-height: 64px;
+    padding: 6px 10px;
+    background: #fff;
+    color: var(--accent);
+    font-size: 1.2rem;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- Tablets and laptops ---------- */
+  /* The stub of the ticket on the right, with the button under it. */
+  @media (min-width: 720px) {
+    .ticket {
+      --notch: 13px;
+      width: min(880px, 100% - 80px);
+      margin: auto;
+    }
+    form {
+      display: grid;
+      min-height: 380px;
+      grid-template: "main stub" 1fr "main action" auto / 1fr 260px;
+    }
+    .main {
+      grid-area: main;
+      margin: 0;
+      padding: 32px 36px 36px;
+      mask:
+        radial-gradient(circle var(--notch) at 100% 0, #0000 97%, #000) top / 100% 51% no-repeat,
+        radial-gradient(circle var(--notch) at 100% 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+    }
+    .stub {
+      grid-area: stub;
+      display: block;
+      padding: 30px 28px 0;
+      mask: radial-gradient(circle var(--notch) at 0 0, #0000 97%, #000);
+    }
+    .action {
+      grid-area: action;
+      align-content: end;
+      padding: 24px 28px 28px;
+      background: var(--sun);
+      mask: radial-gradient(circle var(--notch) at 0 100%, #0000 97%, #000);
+    }
+    .stub,
+    .action {
+      margin-left: -1px;
+      border: 0;
+      border-left: 2px dashed var(--bg);
+    }
+    .what {
+      font-size: 1rem;
+    }
+    .no {
+      margin: 18px 0 0 -6px;
+      font-size: 8rem;
+      line-height: 0.8;
+    }
+    .pen,
+    .price {
+      min-height: 1.1em;
+      margin-top: 20px;
+      text-align: left;
+    }
+    .pen {
+      font-size: 2.1rem;
+    }
+    .price {
+      font-size: 1.9rem;
+    }
+    h3 {
+      margin: 4px 0 26px;
+      font-size: 2.6rem;
+      line-height: 1;
+    }
+    fieldset {
+      margin-top: 24px;
+    }
+    .amounts {
+      display: flex;
+    }
+    .amounts span {
+      padding: 9px 16px;
+    }
+    .ticket .btn {
+      padding: 15px 18px;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .head {
+      display: grid;
+      grid-template-columns: auto minmax(0, 27.5em);
+      justify-content: space-between;
+      align-items: end;
+      gap: 56px;
+      padding: clamp(48px, 9.5svh, 96px) 0 clamp(32px, 6svh, 64px);
+    }
+    h2 {
+      white-space: nowrap;
+    }
+    .head p {
+      margin: 0;
+      font-size: 1.15rem;
+      line-height: 1.5;
+    }
+    .seats {
+      width: min(1560px, 100% - 48px);
+    }
+    /* In a low window the whole stand still fits on the screen. */
+    .seats .wide {
+      display: block;
+      max-height: max(270px, 100svh - 340px);
+    }
+    .seats .tall {
+      display: none;
+    }
+    .boards {
+      grid-template-columns: repeat(var(--boards), 1fr);
+      margin-top: 18px;
+    }
+    .middle {
+      grid-area: auto;
+    }
+    .board,
+    .middle .board {
+      height: 84px;
+      font-size: min(1.08rem, 1.45vw);
+    }
+    .board img,
+    .middle .board img {
+      width: min(150px, 10.4vw);
+    }
+  }
+</style>

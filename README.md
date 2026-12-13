@@ -2,7 +2,7 @@
 
 Website for Stichting Samba Street, a football academy at Nkazimlo Primary School in Khayelitsha, Cape Town. Built with [Astro](https://astro.build) as a static site.
 
-The homepage tells one story along a timeline: what we saw (November 2026), where we are now (December 2026, with the start budget and a donate button), the plan from April 2027, the seasons, and where the money goes. Other pages: Donate, the sticker album of each season (photos and videos), About the foundation, and the Journal.
+The homepage tells one story along a timeline: what we saw (November 2026), where we are now (December 2026, with the start budget and a donate button), the plan from April 2027, the seasons, where the money goes, and the stand where people pick their own seat. Other pages: Donate, the sticker album of each season (photos and videos), About the foundation, and the Journal.
 
 ## Run it locally
 
@@ -21,6 +21,8 @@ npm run preview  # preview the built site
 | Payment links behind the donate buttons | `DONATE_LINKS` in `src/site.ts` |
 | Start budget (the amounts on the homepage) | `START_BUDGET` in `src/site.ts` |
 | Monthly budget (the split bar on the homepage) | `MONTHLY_BUDGET` in `src/site.ts` |
+| Who has which seat and advertising board in the stand | `data/seats.csv` and `data/boards.csv` (see [The stand](#the-stand) below) |
+| The stand: amounts, the price of a board, the words on the free boards | `STAND` in `src/site.ts` |
 | The seasons: title, cover photo, first session, training days, school terms and holidays, parts of the album (the programmes, the squares and the training weeks) | `SEASONS` in `src/site.ts` |
 | Photos and videos in the sticker album | In the browser via Pages CMS (see [The sticker album](#the-sticker-album) below). Files: `src/content/album/` (one per sticker), `src/assets/album/` (photos) |
 | Tournament dates and schools | `TOURNAMENTS` and `SCHOOLS` in `src/site.ts` |
@@ -39,12 +41,35 @@ npm run preview  # preview the built site
 
 ## Donating
 
-Every donate button leads to `/donate/`. There, people choose monthly or once and an amount, and the button takes them to the payment page of the payment provider.
+The donate buttons lead to `/donate/`. There, people choose monthly or once and an amount, and the button takes them to the payment page of the payment provider. "Give monthly" on the homepage leads to [the stand](#the-stand), and "Give once" under the stand opens `/donate/` with Once selected.
 
 - The payment links go in `DONATE_LINKS` in `src/site.ts`: one per choice (monthly or once, times €10, €25, €50 or "other", where people type the amount). Make them in the payment provider's dashboard once the foundation has its bank account.
 - After paying, the payment provider should send people to `https://sambastreet.charity/donate/thank-you/` (set this in the payment link's settings).
 - **While a link is empty**, that button opens an email to us instead ("I'd like to give €25 a month"), so the buttons always work.
 - The IBAN shows under the donate box and in the footer as soon as it's filled in.
+
+## The stand
+
+On the homepage, everyone who gives monthly gets a seat in a stand with 40 seats, whatever the amount. Businesses can buy one of the seven advertising boards for the whole season. A click on a free seat or board opens a ticket to fill in. There is no payment page yet, so the ticket opens an email to us with the seat, the name and the amount. Nothing changes in the stand until you add the name yourself:
+
+- **Someone has paid for a seat:** add a line to `data/seats.csv` with the number of the seat and the name. The seat turns yellow and the counter goes up. Only use a first name or nickname, of at most 10 letters, because this file is public.
+- **A business has paid for a board:** put its logo in `public/images/boards/` (SVG or PNG, made for a white background) and add a line to `data/boards.csv`. Without a logo, the board shows the name.
+- **To take a name or logo off:** delete its line.
+
+```
+seat,name
+32,vHb
+```
+
+```
+board,name,logo
+4,N-able,n-able.svg
+5,Bakery without a logo,
+```
+
+A mistake in one of these files, such as a seat that's in there twice, stops the build, so the old version stays online until it's fixed. Once every seat is taken, the title says "Sold out."
+
+The amounts to choose from, the price of a board and the words on the free boards ("Your bakery here") are in `STAND` in `src/site.ts`.
 
 ## Money and sessions on the site
 
@@ -107,7 +132,7 @@ The stage is `A`, `B`, `semi 1`, `semi 2` or `final`. Fill in `winner` only when
 The site is live on **https://sambastreet.charity** since 13 December 2026, before the registration. Changes are made on the branch `fundraising`, checked on **https://test.sambastreet.charity** (hidden from search engines), and then put live. Once Stichting Samba Street is registered:
 
 1. Fill in `FOUNDATION` in `src/site.ts`: KvK number, RSIN, IBAN, address and board. Set `anbi: true` only once the Belastingdienst has granted ANBI status.
-2. Fill in the payment links in `DONATE_LINKS`, and go through the text of the donate and thank-you pages. Check that the amounts in `START_BUDGET` and `MONTHLY_BUDGET` are still right.
+2. Fill in the payment links in `DONATE_LINKS`, and go through the text of the donate and thank-you pages. The stand doesn't use these links: seats that fill up by themselves after paying need a small piece of server code at the payment provider's side. Check that the amounts in `START_BUDGET` and `MONTHLY_BUDGET` are still right.
 3. Check that the first €100 in `data/finances.csv` has really been paid (it was promised in December 2026), and correct its date and description. Take the row out if it hasn't.
 4. Check everything on the test site.
 5. Put it live (see below).

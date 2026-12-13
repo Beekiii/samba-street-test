@@ -3,9 +3,9 @@ import { Image, getImage } from "astro:assets";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
-import DonateBox from "../components/DonateBox.astro";
 import Programmes from "../components/Programmes.astro";
 import BudgetSplit from "../components/BudgetSplit.astro";
+import Stand from "../components/Stand.astro";
 import Tournaments from "../components/Tournaments.astro";
 import { CONTACT_EMAIL, SEASONS } from "../site";
 import { getPublishedPosts, postUrl, formatDate, isoDate } from "../journal";
@@ -271,7 +271,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
         </div>
         <div class="ctas">
           <a class="btn" href="/donate/">Donate</a>
-          <a class="btn-line" href="/donate/">Give monthly →</a>
+          <a class="btn-line" href="#stand">Give monthly →</a>
         </div>
       </div>
     </article>
@@ -420,16 +420,8 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     </section>
   </main>
 
-  <!-- Donate -->
-  <section class="give" id="donate">
-    <div class="wrap give-inner">
-      <div>
-        <h2>Help us blow the first whistle<span class="dot">.</span></h2>
-        <p class="sub">Your gift helps the season start in April. A monthly gift keeps it going all year.</p>
-      </div>
-      <DonateBox tone="dark" />
-    </div>
-  </section>
+  <!-- Donate: a seat for monthly donors, a board for businesses -->
+  <Stand />
 
   <!-- Funds, companies, clubs -->
   <section class="wrap partners" aria-labelledby="partners-title">
@@ -996,37 +988,6 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
     margin-top: 52px;
   }
 
-  /* ---------- Donate ---------- */
-  .give {
-    margin-top: 128px;
-    background: var(--accent);
-    color: #fff;
-  }
-  .give-inner {
-    padding: 120px 0;
-    display: grid;
-    gap: 40px;
-  }
-  @media (min-width: 900px) {
-    .give-inner {
-      grid-template-columns: 1fr 1fr;
-      gap: 88px;
-      align-items: end;
-    }
-  }
-  .give h2 {
-    font-size: clamp(2.6rem, 6vw, 5rem);
-    line-height: 0.98;
-    letter-spacing: -0.045em;
-    max-width: none;
-  }
-  .sub {
-    margin-top: 22px;
-    font-size: 1.2rem;
-    color: rgba(255, 255, 255, 0.85);
-    max-width: 24em;
-  }
-
   /* ---------- Funds, companies, clubs ---------- */
   .partners {
     padding-top: 96px;
@@ -1120,9 +1081,6 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
       grid-row: var(--phone-row);
       grid-column: var(--phone-start) / span var(--span);
       margin-bottom: 8px;
-    }
-    .give-inner {
-      padding: 88px 0;
     }
     .photos {
       gap: 10px;

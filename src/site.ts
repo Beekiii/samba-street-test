@@ -30,6 +30,25 @@ export const DONATE_LINKS: Record<"monthly" | "once", Record<string, string>> = 
   once: { 10: "", 25: "", 50: "", other: "" },
 };
 
+// ---------- The stand ----------
+// On the homepage: a seat for everyone who gives monthly, and advertising boards for
+// businesses. Who has which seat and board is in data/seats.csv and data/boards.csv.
+export const STAND = {
+  /** In rows of ten, so keep it a multiple of ten. */
+  seats: 40,
+  /** Seats that can't be picked. */
+  closed: [31],
+  /** The price of a season ticket in euros a month, and the amounts to choose from. */
+  ticket: 10,
+  amounts: [5, 10, 25],
+  /** The longest name that fits on a seat. */
+  nameLength: 10,
+  /** One board each, from left to right. A free board says "Your bakery here". */
+  boards: ["bakery", "garage", "café", "name", "shop", "company", "gym"],
+  /** In euros, for the whole season. */
+  boardPrice: 250,
+};
+
 // ---------- The start budget ----------
 // What has to be there on the first day of training, in euros.
 // Leave an amount at null until it's known: the site shows €XX.
