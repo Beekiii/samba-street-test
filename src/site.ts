@@ -53,7 +53,7 @@ export const MONTHLY_BUDGET: { item: string; amount: number; what: string }[] = 
   {
     item: "Tournaments",
     amount: 90,
-    what: "Every two months, with 6 to 8 schools.",
+    what: "Every two months, with eight schools.",
   },
   {
     item: "Food and drinks",
