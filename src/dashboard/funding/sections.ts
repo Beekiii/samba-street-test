@@ -29,7 +29,7 @@ export function top(f: Funding, n: Numbers, today: string, hour: number, goal: s
     : n.daysLeft === 0 ? ["Today", "is kick-off"]
     : [plural(-n.daysLeft, "day"), "since kick-off"];
   return `<p class="who"><img src="/images/logo-128.png" alt="Samba Street" width="40" height="40">Good ${part}, ${esc(f.name)}. It's ${formatDate(today, { weekday: "long", day: "numeric", month: "long" })}.</p>
-    <p class="tools">${undo ? `<button type="button" data-do="undo" title="Undo: ${esc(undo)}">Undo</button>` : ""}<a href="/dashboard">Finances</a></p>
+    <p class="tools">${undo ? `<button type="button" data-do="undo" title="Undo: ${esc(undo)}">Undo</button>` : ""}${import.meta.env.DEV ? `<a href="/dashboard">Finances</a>` : ""}</p>
     <h1>${goal ? `Goal! ${esc(goal)}` : headline(n)}${dot}</h1>
     <div class="figs num">
       <a href="#twelfth-man"><b>${n.paying.length} of ${f.plan.donors}</b><span>monthly donors</span></a>

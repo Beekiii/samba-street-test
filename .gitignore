@@ -8,3 +8,7 @@ google-service-account.json
 *.mp4
 # Private: the data of the funding dashboard (names and amounts). Never commit this.
 private/
+
+# Logs of the Firebase tool, they can contain a login
+*-debug.log
+.firebase/

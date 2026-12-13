@@ -1,6 +1,6 @@
 #!/bin/zsh -l
-# Makes private/Samba Street.app, the Dock icon that opens the funding dashboard.
-# Run this once on each laptop, and again if the project folder moves:
+# Makes private/Samba Street.app, the Dock icon that opens the funding dashboard on the website.
+# Run this once on each laptop:
 #   zsh src/dashboard/funding/make-app.sh
 # Then drag the app from the private folder into the Dock.
 set -e
@@ -23,16 +23,10 @@ for size in 16 32 128 256 512; do
   sips -z $((size * 2)) $((size * 2)) "$work/icon.png" --out "$work/icon.iconset/icon_${size}x${size}@2x.png" > /dev/null
 done
 
-# The app itself only runs open.sh, and shows a message if that goes wrong.
+# The app itself only opens the page.
 mkdir -p private
 rm -rf "$app"
-osacompile -o "$app" <<SCRIPT
-try
-	do shell script "/bin/zsh -l " & quoted form of "$PWD/src/dashboard/funding/open.sh"
-on error reason
-	display alert "The dashboard can't start" message reason
-end try
-SCRIPT
+osacompile -o "$app" -e 'open location "https://sambastreet.charity/dashboard/funding/"'
 iconutil -c icns "$work/icon.iconset" -o "$app/Contents/Resources/applet.icns"
 # Newer versions of macOS prefer their own drawing of a script. Without it they use ours.
 rm -f "$app/Contents/Resources/Assets.car"

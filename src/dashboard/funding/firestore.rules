@@ -1,0 +1,37 @@
+// Who may see and change the funding dashboard's data. Google checks this itself, for every
+// request, so it doesn't matter what happens in the page. Put a change online with:
+//   npx firebase-tools deploy --only firestore:rules --project samba-street-charity --config src/dashboard/funding/firebase.json
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Signed in with Google, with an email address that is on the list. The list is in the
+    // database itself (settings/access), and can only be changed in the Firebase console.
+    function onTheTeamSheet() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified
+        && request.auth.token.email in get(/databases/$(database)/documents/settings/access).data.emails;
+    }
+
+    // The data. Only ever the next version, so an old window can't overwrite a newer one, and
+    // nothing in the page can throw it away.
+    match /funding/now {
+      allow get: if onTheTeamSheet();
+      allow update: if onTheTeamSheet()
+        && request.resource.data.keys().hasOnly(['rev', 'json'])
+        && request.resource.data.json is string
+        && request.resource.data.rev == resource.data.rev + 1;
+    }
+
+    // A copy of every day, made before the first change. A copy never changes.
+    match /backups/{day} {
+      allow get: if onTheTeamSheet();
+      allow create: if onTheTeamSheet()
+        && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.keys().hasOnly(['json'])
+        && request.resource.data.json is string;
+    }
+
+    // Everything else stays closed.
+  }
+}

@@ -1,7 +1,7 @@
 ---
 // The funding dashboard: who has the ball, what's in the bank, and what works.
-// Private, and only available with `npm run dev` or the Dock icon (see astro.config.mjs). This
-// file is the frame and the style; page.ts fills it with private/funding.json.
+// On the website this page is empty until you sign in: page.ts fills it, with data that isn't part
+// of the website (see store.ts). Never put names or amounts in this folder, everyone can read it.
 import { getImage } from "astro:assets";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import bootsPhoto from "../../assets/site/boots.jpg";
@@ -12,8 +12,10 @@ const boots = await getImage({ src: bootsPhoto, width: 900 });
 const kit = await getImage({ src: kitPhoto, width: 510 });
 ---
 
-<BaseLayout title={`The ball is at your feet – ${SITE_NAME}`} noindex>
-  <main id="funding" class="funding" data-boots={boots.src} data-kit={kit.src}>
+<!-- Made for a laptop. A phone shows the same page, but smaller. -->
+<BaseLayout title={`The ball is at your feet – ${SITE_NAME}`} noindex viewport="width=1280">
+  <main id="funding" class="funding closed" data-boots={boots.src} data-kit={kit.src}>
+    <section id="door" class="wide door" hidden></section>
     <div id="notice" class="notice" role="status" hidden></div>
     <header id="top" class="wide top"></header>
     <div class="wide play">
@@ -28,7 +30,9 @@ const kit = await getImage({ src: kitPhoto, width: 510 });
     <section id="twelfth-man" class="wide"></section>
     <section id="stats" class="wide"></section>
     <section id="last" class="wide last"></section>
-    <footer class="wide foot">Private. Only on this laptop, not part of the public website.</footer>
+    <footer class="wide foot">
+      {import.meta.env.DEV ? "Test version, only on this laptop." : <>Private. Only you can open this page. <button type="button" data-do="leave">Sign out</button></>}
+    </footer>
     <dialog id="card" aria-label="Fill in"></dialog>
   </main>
 </BaseLayout>
@@ -81,7 +85,8 @@ const kit = await getImage({ src: kitPhoto, width: 510 });
     width: min(1560px, 100% - 72px);
     margin-inline: auto;
   }
-  .funding.empty > :not(.top) {
+  .funding.empty > :not(.top),
+  .funding.closed > :not(.door) {
     display: none;
   }
   .broken {
@@ -102,6 +107,17 @@ const kit = await getImage({ src: kitPhoto, width: 510 });
   }
   i.grey {
     background: #a39d8f;
+  }
+
+  /* ---------- The login ---------- */
+  .door {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 22px;
+    min-height: 100svh;
+    padding-block: 48px;
+    font-size: 1.125rem;
   }
 
   /* ---------- When something couldn't be saved ---------- */
@@ -148,7 +164,8 @@ const kit = await getImage({ src: kitPhoto, width: 510 });
     color: var(--muted);
   }
   .tools a,
-  .tools button {
+  .tools button,
+  .foot button {
     text-decoration: underline;
     text-decoration-color: var(--line);
     text-underline-offset: 3px;

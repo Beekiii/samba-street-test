@@ -1,0 +1,27 @@
+// A last check before anything is saved, so a mistake in the page can't empty the data.
+
+/**
+ * What is wrong with the data, or null if it's fine.
+ * @param {any} data
+ * @returns {string | null}
+ */
+export function problem(data) {
+  const isDate = (d) => d == null || (/^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)));
+  if (!Number.isInteger(data?.rev)) return "the version number is missing";
+  if (!data.plan?.pays?.length) return "the plan is missing";
+  for (const list of ["opening", "contacts", "gifts", "corrections"]) {
+    if (!Array.isArray(data[list])) return `the list "${list}" is missing`;
+  }
+  for (const c of data.contacts) {
+    if (!c.id || !["out", 0, 1, 2, 3, 4].includes(c.stage)) return `${c.name || "a shirt"} has no place on the pitch`;
+    if (!isDate(c.due) || !isDate(c.since)) return `${c.name || "a shirt"} has a wrong date`;
+  }
+  for (const g of data.gifts) {
+    if (!g.id || !(g.amount > 0)) return `the gift of ${g.name || "someone"} has no amount`;
+    if (!isDate(g.yes) || !isDate(g.from) || !isDate(g.until)) return `the gift of ${g.name || "someone"} has a wrong date`;
+  }
+  for (const c of data.corrections) {
+    if (!Number.isFinite(c.amount) || !c.date || !isDate(c.date)) return "a correction is incomplete";
+  }
+  return null;
+}

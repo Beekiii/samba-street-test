@@ -1,5 +1,6 @@
 // The funding dashboard in the browser: it shows everything, reacts to clicks and drags, and
-// saves every change. The sums are in numbers.ts, the drawings in pitch.ts, the cards in cards.ts.
+// saves every change. The sums are in numbers.ts, the drawings in pitch.ts, the cards in cards.ts,
+// and where the data is kept in store.ts.
 import * as cards from "./cards";
 import type { Answers, Card } from "./cards";
 import {
@@ -9,8 +10,8 @@ import {
 } from "./numbers";
 import { chip, esc, moreChip, newChip, pitch, stageAt, zoneNames, type Shirt } from "./pitch";
 import * as sections from "./sections";
+import { openStore, type Store } from "./store";
 
-const DATA = "/dashboard/funding/data";
 const UNSAVED = "samba-funding-unsaved";
 const OPEN = "samba-funding-open";
 
@@ -19,6 +20,7 @@ const part = (id: string) => document.getElementById(id)!;
 const dialog = part("card") as HTMLDialogElement;
 const notice = part("notice");
 
+let store: Store;
 let data: Funding;
 let now = today();
 /** The open card next to the pitch, and the one on top of the page. */
@@ -68,26 +70,19 @@ async function save() {
       saveAgain = false;
       // If it goes wrong, the change is still here after the page reloads.
       localStorage.setItem(UNSAVED, JSON.stringify(data));
-      const answer = await fetch(DATA, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-      const result = await answer.json();
-      if (answer.status === 409) {
-        localStorage.removeItem(UNSAVED);
+      const result = await store.save(data);
+      localStorage.removeItem(UNSAVED);
+      if ("current" in result) {
         use(result.current);
         tell("You changed something in another window. This is the latest version, without your last click here.");
         return;
       }
-      if (!answer.ok) {
-        // Refused (4xx): after a reload it shouldn't try the same again.
-        if (answer.status < 500) localStorage.removeItem(UNSAVED);
-        tell(result.message, true);
-        return;
-      }
+      if ("refused" in result) return tell(result.refused, true);
       data.rev = result.rev;
-      localStorage.removeItem(UNSAVED);
       tell(null);
     } while (saveAgain);
-  } catch {
-    tell("Not saved yet: the dashboard has stopped. Click the Samba Street icon in your Dock, then this page saves your change by itself.", true);
+  } catch (e) {
+    tell((e as Error).message, true);
   } finally {
     saving = false;
   }
@@ -98,7 +93,7 @@ function tell(text: string | null, again = false) {
   notice.innerHTML = text ? `<p>${esc(text)}</p><button type="button" data-do="${again ? "save" : "understood"}">${again ? "Try again" : "Got it"}</button>` : "";
 }
 
-/** Starts again from what is in the file. */
+/** Starts again from what was saved last. */
 function use(fresh: Funding) {
   data = fresh;
   undoList.length = 0;
@@ -106,16 +101,16 @@ function use(fresh: Funding) {
   render();
 }
 
-async function load() {
-  const answer = await fetch(DATA);
-  const result = await answer.json();
-  if (!answer.ok) throw new Error(result.message);
-  return result as Funding;
-}
-
 async function start() {
+  part("zones").innerHTML = zoneNames();
+  // The shirts measure their names, so the font has to be there first.
+  const font = Promise.race([document.fonts.load('500 14px "Inter Tight"'), new Promise((done) => setTimeout(done, 1500))]);
   try {
-    const fresh = await load();
+    store = await openStore();
+    await store.enter(part("door"));
+    await font;
+    root.classList.remove("closed");
+    const fresh = await store.load();
     const kept = localStorage.getItem(UNSAVED);
     const unsaved = kept ? (JSON.parse(kept) as Funding) : null;
     // A change that couldn't be saved last time. Only if nothing else has changed since.
@@ -127,6 +122,7 @@ async function start() {
       else localStorage.removeItem(UNSAVED);
     }
   } catch (e) {
+    root.classList.remove("closed");
     part("top").innerHTML = `<h1>No data<span class="dot">.</span></h1><p class="broken">${esc(e instanceof Error ? e.message : e)}</p>`;
     root.classList.add("empty");
   }
@@ -142,10 +138,10 @@ function reopen(kept: { side?: typeof side; modal?: typeof modal }) {
   if (side || modal) render();
 }
 
-/** Back in this window: the day can have changed, or the file in another window. */
+/** Back in this window: the day can have changed, or something in another window. */
 async function lookAgain() {
   if (document.hidden || !data || saving || localStorage.getItem(UNSAVED)) return;
-  const fresh = await load().catch(() => null); // not running: the next change says so
+  const fresh = await store.load().catch(() => null); // no connection: the next change says so
   if (fresh && fresh.rev > data.rev && !saving) {
     const open = { side, modal };
     use(fresh);
@@ -158,6 +154,7 @@ async function lookAgain() {
 }
 document.addEventListener("visibilitychange", lookAgain);
 addEventListener("focus", lookAgain);
+addEventListener("online", () => localStorage.getItem(UNSAVED) && save());
 
 // ---------- Showing ----------
 
@@ -578,6 +575,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   undo,
   save,
   understood: () => tell(null),
+  leave: () => void store.leave?.(),
   new: () => {
     openSide({ kind: "new" }, cards.newAnswers());
     part("side").querySelector<HTMLElement>('[name="name"]')?.focus({ preventScroll: true });
@@ -724,7 +722,4 @@ addEventListener("resize", () => {
   frame = requestAnimationFrame(() => data && part("pitch").clientWidth && renderPlay(undefined, false));
 });
 
-part("zones").innerHTML = zoneNames();
-// The shirts measure their names, so the font has to be there first.
-await Promise.race([document.fonts.load('500 14px "Inter Tight"'), new Promise((done) => setTimeout(done, 1500))]);
-await start();
+start();
