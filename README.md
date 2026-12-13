@@ -238,20 +238,21 @@ Later, donors will be able to log in and see this page. That needs a host with l
 
 ## Funding dashboard (private)
 
-Who to ask next, whose turn it is and what's in the bank: a pitch with a shirt for every person, club and business. It only runs on your own laptop and is **not** part of `npm run build`, so it never goes online.
+Who to ask next, whose turn it is and what's in the bank: a pitch with a shirt for every person, club and business. It's on **https://sambastreet.charity/dashboard/funding/**, behind a Google login that only works for you. Nothing on the website links to it, and search engines skip it.
 
-- **Open it:** click the Samba Street icon in the Dock. While `npm run dev` is running, it's also at http://localhost:4321/dashboard/funding. It stops by itself ten minutes after you close the page. If the page can't connect any more, click the icon again.
+- **Open it:** click the Samba Street icon in the Dock, or go to the address. You only sign in the first time on each laptop.
 - **Update it:** everything goes by clicking. Drag a shirt or click it and fill in the yellow card. "New signing" on the bench adds someone.
 - **Monthly donors** only count from their first payment, which you tick once under "The twelfth man." After that, their gift is added every month by itself.
 - **The bank shows something else?** Click "Correct the bank amount" and type what the bank says. The difference, for example payment costs, becomes its own line.
-- **Your data** is in `private/funding.json`. Git ignores the whole `private` folder, so the names and amounts never reach GitHub. Before the first change of each day, the old version is copied to `private/backups/`. Those copies are on the same laptop, so save the `private` folder somewhere else now and then too.
-- **Put a backup back:** close the page, replace `private/funding.json` with the copy, and open the page again.
+- **Your data** isn't in this repo and not on the website. It's in a private database at Google ([Firebase](https://console.firebase.google.com/project/samba-street-charity/firestore), project `samba-street-charity`, free, in the Netherlands). Before the first change of each day, a copy of how it was is kept there under `backups`.
+- **Put a copy back:** in the Firebase console, open `backups` and the right day, and copy the text in `json` to `json` in `funding/now`. Then reload the dashboard.
+- **Let someone else in:** in the Firebase console, add their Google address to the list in `settings/access`. Take it off again to keep them out. They see and can change everything.
+- **On another laptop:** just open the address and sign in. For the Dock icon, run `zsh src/dashboard/funding/make-app.sh` and drag `private/Samba Street.app` into the Dock.
 
-### On another laptop
+### Changing the code
 
-1. Copy the `private` folder from the old laptop: it isn't on GitHub.
-2. Run `npm install`, and then `zsh src/dashboard/funding/make-app.sh` to make the icon. Do this last step again if you move the project folder.
-3. Drag `private/Samba Street.app` into the Dock.
+- `npm run dev` shows a **test version** with a file instead of the real data. Put a `funding.json` in a folder and start with `FUNDING_DIR=<that folder> npm run dev`.
+- **Who gets in** is decided by `src/dashboard/funding/firestore.rules`, checked by Google itself. A change only counts after `npx firebase-tools deploy --only firestore:rules --project samba-street-charity --config src/dashboard/funding/firebase.json`.
 
 ## Online
 

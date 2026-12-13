@@ -10,6 +10,7 @@ interface Props {
   /** "article" for journal posts. */
   ogType?: "website" | "article";
   noindex?: boolean;
+  viewport?: string;
 }
 
 const {
@@ -18,6 +19,7 @@ const {
   image = "/images/logo.png",
   ogType = "website",
   noindex = false,
+  viewport = "width=device-width, initial-scale=1",
 } = Astro.props;
 const imageUrl = new URL(image, Astro.site).href;
 // The test site (test.sambastreet.charity) is built with NOINDEX=1, so search engines skip it.
@@ -29,7 +31,7 @@ const hidden = noindex || process.env.NOINDEX === "1";
   <head>
     <meta charset="utf-8" />
     <script is:inline>document.documentElement.classList.add("js")</script>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content={viewport} />
     <title>{title}</title>
     <meta name="description" content={description} />
     {hidden && <meta name="robots" content="noindex, nofollow" />}

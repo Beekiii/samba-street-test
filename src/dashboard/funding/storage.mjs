@@ -1,11 +1,11 @@
-// Reads and saves the funding dashboard's data. This only exists while `astro dev` runs (see
-// astro.config.mjs): the public website has nothing of it.
-// Everything is in private/funding.json, which git ignores. Before the first change of each day
-// the file is copied to private/backups/.
+// The test version of the funding dashboard: with `npm run dev` it reads and saves a file on the
+// laptop instead of the real data, which is online (see online.ts). The website has nothing of this.
+// FUNDING_DIR is the folder with that funding.json. Before the first change of each day it's
+// copied to the folder backups next to it.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { problem } from "./check.mjs";
 
-/** FUNDING_DIR points to another folder, to try things out without touching the real data. */
 export const FOLDER = resolve(process.env.FUNDING_DIR ?? "private");
 const FILE = join(FOLDER, "funding.json");
 const BACKUPS = join(FOLDER, "backups");
@@ -20,7 +20,7 @@ class Trouble extends Error {
 }
 
 function read() {
-  if (!existsSync(FILE)) throw new Trouble(404, `There is no data yet: ${FILE} doesn't exist.`);
+  if (!existsSync(FILE)) throw new Trouble(404, `This is the test version, and ${FILE} doesn't exist. The real dashboard is on sambastreet.charity/dashboard/funding.`);
   const text = readFileSync(FILE, "utf8");
   try {
     return JSON.parse(text);
@@ -29,28 +29,6 @@ function read() {
     const help = last ? ` The last backup is ${join(BACKUPS, last)}.` : "";
     throw new Trouble(500, `${FILE} is damaged (${e.message}). Nothing was changed.${help}`);
   }
-}
-
-// A last check before anything is written, so a mistake in the page can't empty the file.
-function problem(data) {
-  const isDate = (d) => d == null || (/^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)));
-  if (!Number.isInteger(data?.rev)) return "the version number is missing";
-  if (!data.plan?.pays?.length) return "the plan is missing";
-  for (const list of ["opening", "contacts", "gifts", "corrections"]) {
-    if (!Array.isArray(data[list])) return `the list "${list}" is missing`;
-  }
-  for (const c of data.contacts) {
-    if (!c.id || !["out", 0, 1, 2, 3, 4].includes(c.stage)) return `${c.name || "a shirt"} has no place on the pitch`;
-    if (!isDate(c.due) || !isDate(c.since)) return `${c.name || "a shirt"} has a wrong date`;
-  }
-  for (const g of data.gifts) {
-    if (!g.id || !(g.amount > 0)) return `the gift of ${g.name || "someone"} has no amount`;
-    if (!isDate(g.yes) || !isDate(g.from) || !isDate(g.until)) return `the gift of ${g.name || "someone"} has a wrong date`;
-  }
-  for (const c of data.corrections) {
-    if (!Number.isFinite(c.amount) || !c.date || !isDate(c.date)) return "a correction is incomplete";
-  }
-  return null;
 }
 
 function save(data) {
@@ -107,21 +85,4 @@ export function fundingStorage(server) {
       send(e.status ?? 500, { message: e.message, ...e.extra });
     }
   });
-  stopWhenIdle(server);
-}
-
-// Started from the Dock there is no window to close, so the server stops by itself once the page
-// has been closed for a while. FUNDING_STOP_AFTER is that time in minutes.
-let timer;
-function stopWhenIdle(server) {
-  clearInterval(timer);
-  const minutes = Number(process.env.FUNDING_STOP_AFTER);
-  if (!minutes) return;
-  // Counting checks instead of looking at the clock: after a night's sleep the laptop gets the
-  // full time again to reconnect the page.
-  let idle = 0;
-  timer = setInterval(() => {
-    idle = server.ws.clients.size ? 0 : idle + 1;
-    if (idle >= 10) process.exit(0);
-  }, minutes * 6000);
 }
