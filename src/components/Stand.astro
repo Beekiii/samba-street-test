@@ -120,8 +120,8 @@ Our logo is attached. Please let us know how to pay.
       {soldOut ? "Sold out" : `${taken} of ${STAND.seats} seats taken`}<span class="dot">.</span>
     </h2>
     <p>
-      A season ticket is {euro(STAND.ticket)} a month, or any amount you like. A full stand keeps the
-      whole season going: the coach, the tournaments and food after training.
+      A season ticket is {euro(STAND.ticket)} a month. A full stand keeps the whole season going: the
+      coach, the tournaments and food after training.
       {!soldOut && "Pick a seat and put your name on it."}
     </p>
   </div>
@@ -201,19 +201,13 @@ Our logo is attached. Please let us know how to pay.
   </ul>
 
   <div class="grass">
-    <p class="wrap">
-      {
-        soldOut ? (
-          <>
-            Standing room only. <a href="/donate/">Give any amount →</a>
-          </>
-        ) : (
-          <>
-            Only here for one match? <a href="/donate/#once">Give once →</a>
-          </>
-        )
-      }
-    </p>
+    <div class="wrap">
+      <div>
+        <h3>{soldOut ? "You can still donate" : "Just want to donate"}<span class="dot">{soldOut ? "." : "?"}</span></h3>
+        <p>Any amount helps, once or every month.</p>
+      </div>
+      <a class="btn" href="/donate/#once">Donate any amount →</a>
+    </div>
   </div>
 
   <dialog
@@ -256,7 +250,8 @@ Our logo is attached. Please let us know how to pay.
               </label>
             </div>
             <label class="own" hidden>
-              € <input type="number" name="own" min="1" required aria-label="Your own amount in euros" /> a month
+              € <input type="number" name="own" min={STAND.ticket} required aria-label="Your own amount in euros" /> a month,
+              from {euro(STAND.ticket)}
             </label>
           </fieldset>
           <p class="hint">The amount stays between us. Stop any time.</p>
@@ -591,20 +586,28 @@ Our logo is attached. Please let us know how to pay.
   }
 
   .grass {
-    padding: 22px 0 26px;
+    padding: 32px 0 36px;
     background: #003a2e;
     border-top: 5px solid #fff;
+  }
+  .grass .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px 40px;
+  }
+  .grass h3 {
+    margin: 0;
+  }
+  .grass p {
+    margin-top: 6px;
+    font-size: 1.0625rem;
     color: #d7e4df;
   }
-  .grass a {
-    padding-bottom: 2px;
-    border-bottom: 2px solid var(--sun);
-    color: #fff;
-    font-weight: 500;
-    text-decoration: none;
-  }
-  .grass a:hover {
-    color: var(--sun);
+  .grass .btn {
+    padding: 17px 28px;
+    font-size: 1.15rem;
   }
 
   /* ---------- The tickets ---------- */
@@ -742,7 +745,8 @@ Our logo is attached. Please let us know how to pay.
   }
   .amounts {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
   }
   .amounts label {
     position: relative;

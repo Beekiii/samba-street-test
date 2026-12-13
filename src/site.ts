@@ -38,9 +38,9 @@ export const STAND = {
   seats: 40,
   /** Seats that can't be picked. */
   closed: [31],
-  /** The price of a season ticket in euros a month, and the amounts to choose from. */
+  /** The price of a season ticket in euros a month. People can choose to give more, not less. */
   ticket: 10,
-  amounts: [5, 10, 25],
+  amounts: [10, 25],
   /** The longest name that fits on a seat. */
   nameLength: 10,
   /** One board each, from left to right. A free board says "Your bakery here". */

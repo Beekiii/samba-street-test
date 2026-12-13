@@ -41,7 +41,7 @@ npm run preview  # preview the built site
 
 ## Donating
 
-The donate buttons lead to `/donate/`. There, people choose monthly or once and an amount, and the button takes them to the payment page of the payment provider. "Give monthly" on the homepage leads to [the stand](#the-stand), and "Give once" under the stand opens `/donate/` with Once selected.
+The donate buttons lead to `/donate/`. There, people choose monthly or once and an amount, and the button takes them to the payment page of the payment provider. "Give monthly" on the homepage leads to [the stand](#the-stand), and "Donate any amount" under the stand opens `/donate/` with Once selected.
 
 - The payment links go in `DONATE_LINKS` in `src/site.ts`: one per choice (monthly or once, times €10, €25, €50 or "other", where people type the amount). Make them in the payment provider's dashboard once the foundation has its bank account.
 - After paying, the payment provider should send people to `https://sambastreet.charity/donate/thank-you/` (set this in the payment link's settings).
@@ -50,7 +50,7 @@ The donate buttons lead to `/donate/`. There, people choose monthly or once and 
 
 ## The stand
 
-On the homepage, everyone who gives monthly gets a seat in a stand with 40 seats, whatever the amount. Businesses can buy one of the seven advertising boards for the whole season. A click on a free seat or board opens a ticket to fill in. There is no payment page yet, so the ticket opens an email to us with the seat, the name and the amount. Nothing changes in the stand until you add the name yourself:
+On the homepage, everyone with a season ticket (€10 a month or more) gets a seat in a stand with 40 seats. Businesses can buy one of the seven advertising boards for the whole season. A click on a free seat or board opens a ticket to fill in. There is no payment page yet, so the ticket opens an email to us with the seat, the name and the amount. Nothing changes in the stand until you add the name yourself:
 
 - **Someone has paid for a seat:** add a line to `data/seats.csv` with the number of the seat and the name. The seat turns yellow and the counter goes up. Only use a first name or nickname, of at most 10 letters, because this file is public.
 - **A business has paid for a board:** put its logo in `public/images/boards/` (SVG or PNG, made for a white background) and add a line to `data/boards.csv`. Without a logo, the board shows the name.
