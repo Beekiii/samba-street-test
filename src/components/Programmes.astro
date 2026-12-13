@@ -172,6 +172,12 @@ const colour = (number: number) => ["yellow", "green", "black"][(number - 1) % 3
       const cover = covers.find((c) => `#${c.getAttribute("aria-controls")}` === hash);
       if (!cover) return;
       open(cover);
+      // No fade-in here: it moves the block while we scroll to it.
+      const block = box.closest<HTMLElement>(".reveal");
+      if (block) {
+        block.style.transition = "none";
+        block.classList.add("in");
+      }
       const panel = panelOf(cover);
       panel.scrollIntoView({ block: panel.offsetHeight < innerHeight ? "center" : "start" });
     };
@@ -183,6 +189,8 @@ const colour = (number: number) => ["yellow", "green", "black"][(number - 1) % 3
       }),
     );
     follow(location.hash);
+    // While the page loads, the browser scrolls to the # itself, right against the top edge.
+    addEventListener("load", () => requestAnimationFrame(() => follow(location.hash)), { once: true });
   });
 </script>
 

@@ -69,7 +69,8 @@ const start = new Date(`${season.firstSession}T00:00:00Z`).toLocaleDateString("e
 
       <p class="ctas">
         <a class="btn" href="/donate/">Donate</a>
-        <a class="btn-line" href="/">Back to the story</a>
+        <!-- Back to the open programme of this season, where the link to the album is. -->
+        <a class="btn-line" href={`/#season-${number}`}>Back to the story</a>
       </p>
     </div>
   </main>

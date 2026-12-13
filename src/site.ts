@@ -58,7 +58,7 @@ export const MONTHLY_BUDGET: { item: string; amount: number; what: string }[] = 
   {
     item: "Food and drinks",
     amount: 100,
-    what: "Many kids come to school hungry and get only one meal a day, sometimes\u00a0none.",
+    what: "Many kids come to school hungry and get only one meal a day.",
   },
 ];
 
