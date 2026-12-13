@@ -6,3 +6,5 @@ google-service-account.json
 *service-account*.json
 *.mov
 *.mp4
+# Private: the data of the funding dashboard (names and amounts). Never commit this.
+private/

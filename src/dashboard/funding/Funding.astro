@@ -1,0 +1,1207 @@
+---
+// The funding dashboard: who has the ball, what's in the bank, and what works.
+// Private, and only available with `npm run dev` or the Dock icon (see astro.config.mjs). This
+// file is the frame and the style; page.ts fills it with private/funding.json.
+import { getImage } from "astro:assets";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import bootsPhoto from "../../assets/site/boots.jpg";
+import { SITE_NAME } from "../../site";
+
+const boots = await getImage({ src: bootsPhoto, width: 900 });
+---
+
+<BaseLayout title={`The ball is at your feet – ${SITE_NAME}`} noindex>
+  <main id="funding" class="funding" data-boots={boots.src}>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <header id="top" class="wide top"></header>
+    <div class="wide play">
+      <div>
+        <div id="zones" class="zones"></div>
+        <div id="pitch" class="pitch"></div>
+        <div id="bench" class="bench"></div>
+      </div>
+      <div id="side"></div>
+    </div>
+    <section id="bank" class="wide"></section>
+    <section id="twelfth-man" class="wide"></section>
+    <section id="stats" class="wide"></section>
+    <section id="last" class="wide last"></section>
+    <footer class="wide foot">Private. Only on this laptop, not part of the public website.</footer>
+    <dialog id="card" aria-label="Fill in"></dialog>
+  </main>
+</BaseLayout>
+
+<script>
+  import "./page";
+</script>
+
+<style is:global>
+  /* Astro's own toolbar would sit on top of the bench. */
+  astro-dev-toolbar {
+    display: none !important;
+  }
+
+  .funding {
+    --green: var(--accent);
+    --line: #b9b3a5;
+    line-height: 1.55;
+  }
+  main :is(h1, h2, h3, p, ol, ul, fieldset, legend) {
+    margin: 0;
+    padding: 0;
+  }
+  main :is(ol, ul) {
+    list-style: none;
+  }
+  main fieldset {
+    min-width: 0;
+    border: 0;
+  }
+  main :is(img, svg) {
+    display: block;
+  }
+  main :is(button, input, select, textarea) {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+  main button {
+    border: 0;
+    padding: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+  }
+  .funding [hidden] {
+    display: none;
+  }
+  .wide {
+    width: min(1560px, 100% - 72px);
+    margin-inline: auto;
+  }
+  .funding.empty > :not(.top) {
+    display: none;
+  }
+  .broken {
+    grid-column: 1 / -1;
+    max-width: 44em;
+  }
+  i.green,
+  i.yellow,
+  i.grey {
+    display: inline-block;
+    flex: none;
+    width: 12px;
+    height: 12px;
+    background: var(--green);
+  }
+  i.yellow {
+    background: var(--sun);
+  }
+  i.grey {
+    background: #a39d8f;
+  }
+
+  /* ---------- When something couldn't be saved ---------- */
+  .notice {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 12px 36px;
+    background: #141414;
+    color: #fff;
+    font-size: 0.9375rem;
+  }
+  .notice button {
+    flex: none;
+    border-bottom: 2px solid var(--sun);
+    font-weight: 500;
+  }
+
+  /* ---------- First screen: headline, pitch, and the list beside it ---------- */
+  .top {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px 48px;
+    align-items: end;
+    padding-top: clamp(12px, 2.2vh, 24px);
+  }
+  .who {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.9375rem;
+    color: var(--muted);
+  }
+  .tools {
+    display: flex;
+    justify-content: flex-end;
+    align-self: center;
+    gap: 22px;
+    font-size: 0.9375rem;
+    color: var(--muted);
+  }
+  .tools a,
+  .tools button {
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+  }
+  main h1 {
+    font-size: clamp(2.2rem, min(5.2vw, 8.2vh), 4.75rem);
+    font-weight: 500;
+    letter-spacing: -0.045em;
+    line-height: 1;
+  }
+  .figs {
+    display: flex;
+    padding-bottom: 5px;
+  }
+  .figs > * {
+    padding: 0 24px;
+    border-left: 1px solid var(--rule);
+    text-decoration: none;
+  }
+  .figs > :last-child {
+    padding-right: 0;
+  }
+  .figs b {
+    display: block;
+    font-size: 1.6rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+  .figs span {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .figs a:hover span {
+    color: var(--text);
+  }
+  .play {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 328px;
+    gap: 36px;
+    margin-top: clamp(10px, 2vh, 24px);
+  }
+
+  /* page.ts sets the height: whatever the headline and the bench leave of the first screen. */
+  .pitch {
+    position: relative;
+    height: 480px;
+    user-select: none;
+  }
+  .pitch .lines {
+    position: absolute;
+    inset: 0;
+  }
+  .zones {
+    position: relative;
+    height: 24px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .zones span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .wing {
+    position: absolute;
+    left: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1;
+  }
+  .wing.top {
+    top: 13px;
+    padding: 0;
+  }
+  .wing.bottom {
+    bottom: 13px;
+  }
+
+  .chip {
+    --shirt: 54px;
+    position: absolute;
+    width: 104px;
+    margin-left: -52px;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: center;
+    line-height: 1.15;
+    cursor: grab;
+    touch-action: none;
+    transform: translateY(-50%);
+  }
+  .chip.drag {
+    z-index: 5;
+    cursor: grabbing;
+  }
+  .chip .shirt {
+    width: var(--shirt);
+    height: var(--shirt);
+    margin: 0 auto -1px;
+    overflow: visible;
+  }
+  .chip .shirt text {
+    font: 600 15px var(--font);
+    text-anchor: middle;
+  }
+  .chip b {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .chip small {
+    display: block;
+    margin-top: 1px;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .chip .ball {
+    position: absolute;
+    left: calc(50% + var(--shirt) * 0.31);
+    top: calc(var(--shirt) * 0.5);
+    width: calc(var(--shirt) * 0.45);
+    height: calc(var(--shirt) * 0.45);
+  }
+  /* A long name may be wider than the shirt, as long as there's room beside it. */
+  .pitch .chip span {
+    position: relative;
+    left: 50%;
+    display: block;
+    width: max-content;
+    max-width: var(--room);
+    padding: 1px 4px 2px;
+    background: var(--zone);
+    transform: translateX(-50%);
+  }
+  .chip.goal small {
+    color: var(--green);
+    font-weight: 500;
+  }
+  .chip:hover b {
+    text-decoration: underline;
+    text-decoration-color: var(--sun);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .chip.sel b {
+    background: var(--sun);
+  }
+  .pitch[data-size="m"] .chip {
+    --shirt: 43px;
+    width: 92px;
+    margin-left: -46px;
+  }
+  .pitch[data-size="m"] .chip b {
+    font-size: 0.8125rem;
+  }
+  .pitch[data-size="m"] .chip small {
+    font-size: 0.75rem;
+  }
+  .pitch[data-size="s"] .chip {
+    --shirt: 31px;
+    width: 78px;
+    margin-left: -39px;
+  }
+  .pitch[data-size="s"] .chip span {
+    padding: 0 2px 1px;
+  }
+  .pitch[data-size="s"] .chip :is(b, small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+  }
+  .pitch[data-size="s"] .chip small {
+    margin-top: 0;
+    font-size: 0.7188rem;
+  }
+  .chip.more {
+    cursor: pointer;
+  }
+  .pitch .chip.more b {
+    font-size: 1.1rem;
+  }
+
+  .bench {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 6px;
+    min-height: 70px;
+    margin-top: 10px;
+    border-top: 2px solid var(--text);
+  }
+  .bench .t {
+    width: 62px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .bench .chip {
+    --shirt: 40px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    flex: none;
+    margin: 0;
+    padding: 7px 14px 7px 0;
+    transform: none;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .bench .chip:has(.ball) {
+    gap: 10px;
+  }
+  .bench .chip .shirt {
+    flex: none;
+    margin: 0;
+  }
+  .bench .chip .ball {
+    left: 26px;
+    top: auto;
+    bottom: 6px;
+  }
+  .chip.new {
+    cursor: pointer;
+  }
+  .gone {
+    margin-left: auto;
+    max-width: 250px;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--muted);
+    text-align: right;
+  }
+  .gone button:hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
+  @media (max-width: 1500px) {
+    .bench {
+      gap: 0 2px;
+    }
+    .bench .chip {
+      --shirt: 36px;
+      padding-right: 8px;
+    }
+    .bench .chip .ball {
+      left: 23px;
+    }
+  }
+
+  /* ---------- The lists beside the pitch ---------- */
+  .list {
+    border-top: 2px solid var(--text);
+    padding-top: 10px;
+  }
+  .list h2 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 1.2rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+  .list h2 svg {
+    width: 20px;
+    height: 20px;
+  }
+  .list h3 {
+    margin: 14px 0 5px;
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+  .list .mine {
+    margin-top: 8px;
+  }
+  .list li {
+    border-top: 1px solid var(--rule);
+  }
+  .list li > button {
+    width: 100%;
+  }
+  .list .mine button:not([data-do]) {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    padding: 9px 0 10px;
+    line-height: 1.32;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .list .mine b {
+    display: block;
+    font-size: 0.9688rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .list .mine button:hover b,
+  .list .small button:hover b {
+    color: var(--green);
+  }
+  .list .day {
+    padding-right: 8px;
+    font-size: 1.5rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .list .day small {
+    display: block;
+    margin-top: 3px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  .list .day.word {
+    font-size: 0.875rem;
+    letter-spacing: -0.01em;
+    line-height: 1.45;
+  }
+  .list .small {
+    font-size: 0.875rem;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+  .list .small li > *,
+  .list [data-do] {
+    padding: 6px 0;
+    font-size: 0.875rem;
+  }
+  .list .small b {
+    font-weight: 400;
+    color: var(--text);
+  }
+  .keep {
+    white-space: nowrap;
+  }
+  .list [data-do] {
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .list .mine p {
+    padding: 10px 0;
+    color: var(--muted);
+  }
+
+  /* ---------- The yellow card ---------- */
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 22px 20px;
+    background: var(--sun);
+    color: #141414;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  .card .label,
+  .card .field > span,
+  .card legend {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #4a3f0c;
+  }
+  .card .label {
+    margin-bottom: 1px;
+  }
+  .card h2,
+  .card .name {
+    font-size: 1.75rem;
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+  }
+  .card input:not([type="radio"], [type="checkbox"]),
+  .card select,
+  .card textarea {
+    display: block;
+    width: 100%;
+    padding: 3px 0 4px;
+    border: 0;
+    border-bottom: 1px solid #141414;
+    border-radius: 0;
+    background: none;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+  }
+  .card select {
+    appearance: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23141414' stroke-width='1.6'/%3E%3C/svg%3E") right 2px center / 11px no-repeat;
+  }
+  .card ::placeholder {
+    color: #8a7208;
+  }
+  .card textarea {
+    resize: vertical;
+    font-size: 0.9375rem;
+  }
+  .card input.name {
+    padding: 0 0 2px;
+    border-bottom-color: transparent;
+    font-size: 1.75rem;
+    line-height: 1.1;
+  }
+  .card input.name:hover,
+  .card input.name:focus {
+    border-bottom-color: #8a7208;
+  }
+  .card :is(button, summary):focus-visible,
+  .card .choice input:focus-visible + span {
+    outline: 2px solid #141414;
+    outline-offset: 3px;
+  }
+  /* A field you're typing in gets a thicker line instead of a box. */
+  .card :is(input, select, textarea):focus-visible {
+    outline: none;
+    border-bottom-color: #141414;
+    box-shadow: 0 2px 0 #141414;
+  }
+  .card .choice {
+    min-width: 0;
+    border: 0;
+  }
+  .card .choice div {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .card .choice label {
+    position: relative;
+    margin: 0 -1px -1px 0;
+    cursor: pointer;
+  }
+  .card .choice input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .card .choice span {
+    display: block;
+    padding: 7px 11px 8px;
+    border: 1px solid #8a7208;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  .card .choice input:checked + span {
+    position: relative;
+    border-color: #141414;
+    background: #141414;
+    color: #fff;
+  }
+  /* More than one is allowed: separate boxes. */
+  .card .ticks div {
+    gap: 8px;
+  }
+  .card .stages div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .card .stages label:last-child {
+    grid-column: 1 / -1;
+  }
+  .card .pair {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 14px;
+    align-items: end;
+  }
+  .card .when p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-top: 6px;
+    font-size: 0.875rem;
+  }
+  .card .when button,
+  .card .row button,
+  .card summary {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .card .when [aria-pressed="true"] {
+    font-weight: 600;
+    text-decoration-thickness: 2px;
+  }
+  .card .hint {
+    margin-top: -8px;
+    font-size: 0.8125rem;
+    color: #4a3f0c;
+  }
+  .card .wrong {
+    padding: 8px 11px;
+    background: #141414;
+    color: #fff;
+    font-size: 0.875rem;
+  }
+  .card .btn {
+    justify-content: center;
+    background: #141414;
+    color: #fff;
+  }
+  /* Stays in sight when the card is longer than the screen. */
+  .card .btn:not([type="button"]) {
+    position: sticky;
+    bottom: 12px;
+    z-index: 1;
+    box-shadow: 0 0 0 12px var(--sun);
+  }
+  .card .btn:hover {
+    background: var(--green);
+  }
+  .card .btn.line {
+    border: 1px solid #141414;
+    background: var(--sun);
+    color: #141414;
+  }
+  .card .btn.line:hover {
+    background: #141414;
+    color: #fff;
+  }
+  .card .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+  }
+  .card .row button:last-child {
+    margin-left: auto;
+  }
+  .gifts li {
+    border-top: 1px solid #c79f00;
+  }
+  .gifts li:last-child {
+    border-bottom: 1px solid #c79f00;
+  }
+  .gifts button {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100%;
+    padding: 6px 0;
+  }
+  .gifts b {
+    font-weight: 500;
+  }
+  .gifts span {
+    flex: none;
+    max-width: 62%;
+    color: #4a3f0c;
+    text-align: right;
+  }
+  .gifts button:hover b {
+    text-decoration: underline;
+  }
+  .buildup {
+    border-top: 1px solid #c79f00;
+    padding-top: 11px;
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+  .buildup h3 {
+    margin-bottom: 4px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #4a3f0c;
+  }
+  .buildup li {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    padding: 3px 0;
+  }
+  .buildup b {
+    font-weight: 500;
+  }
+  main dialog {
+    width: 392px;
+    max-width: calc(100vw - 40px);
+    max-height: calc(100vh - 40px);
+    padding: 0;
+    border: 0;
+    background: var(--sun);
+    overflow: auto;
+  }
+  main dialog::backdrop {
+    background: rgba(20, 20, 20, 0.5);
+  }
+
+  /* ---------- Below the first screen ---------- */
+  main section {
+    padding-top: 96px;
+    scroll-margin-top: -56px;
+  }
+  .big {
+    font-size: clamp(2.2rem, 4.2vw, 3.6rem);
+    font-weight: 500;
+    letter-spacing: -0.04em;
+    line-height: 1.02;
+  }
+  .mid {
+    font-size: 1.6rem;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+  .two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px 64px;
+    align-items: end;
+  }
+  .two p {
+    max-width: 35em;
+  }
+  .keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 32px;
+    margin-top: 16px;
+    font-size: 0.9375rem;
+  }
+  .keys i:not(.tick) {
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    margin-right: 8px;
+    vertical-align: -1px;
+  }
+  main .btn-line {
+    border-bottom: 2px solid var(--sun);
+    padding-bottom: 2px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  /* The €: a pitch where the ball has to get over the halfway line. */
+  .strip {
+    position: relative;
+    height: 210px;
+    margin-top: 74px;
+    background: #e9e5da;
+  }
+  .strip .fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+  }
+  .strip .fill span {
+    position: absolute;
+    left: 20px;
+    bottom: 20px;
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .strip .fill .in {
+    left: calc(7.9 * min(1560px, 100vw - 72px) / 100 + 14px);
+  }
+  .strip .lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .strip .circle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 94px;
+    height: 94px;
+    margin: -47px 0 0 -47px;
+    border: 2.5px solid #fff;
+    border-radius: 50%;
+  }
+  .strip .ball {
+    position: absolute;
+    top: 50%;
+    width: 46px;
+    height: 46px;
+    margin: -23px 0 0 -23px;
+    transition: left 0.5s ease-out;
+  }
+  .tag {
+    position: absolute;
+    bottom: 100%;
+    padding-bottom: 12px;
+    transform: translateX(-50%);
+    font-size: 0.9375rem;
+    line-height: 1.25;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .tag b {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+  .tag.end {
+    transform: translateX(-100%);
+    text-align: right;
+  }
+  .tag.start {
+    transform: none;
+    text-align: left;
+  }
+  .under {
+    display: flex;
+    margin-top: 10px;
+    font-size: 0.9375rem;
+  }
+  .under p {
+    min-width: 0;
+    margin-right: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--text);
+  }
+  .under p:last-child {
+    margin-right: 0;
+  }
+  .under span {
+    color: var(--muted);
+  }
+
+  .bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 24px;
+    margin-top: 52px;
+  }
+  .bar p {
+    display: flex;
+    gap: 28px;
+  }
+  main table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  main th {
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--text);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+    text-align: left;
+  }
+  main td {
+    padding: 11px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .euros {
+    margin-top: 12px;
+    table-layout: fixed;
+  }
+  .euros :is(th, td):last-child {
+    text-align: right;
+  }
+  .euros :is(th, td):first-child {
+    width: 19%;
+  }
+  .euros :is(th, td):last-child {
+    width: 14%;
+  }
+  .euros td i {
+    margin-right: 10px;
+    vertical-align: -1px;
+  }
+  .euros td button:hover,
+  .more button,
+  .undo {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .euros .open td:first-child {
+    color: var(--muted);
+  }
+  .euros .now {
+    padding: 1px 9px;
+    background: var(--sun);
+    font-weight: 500;
+  }
+  .euros td .now:hover {
+    background: #141414;
+    color: #fff;
+    text-decoration: none;
+  }
+  .undo {
+    margin-left: 14px;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .more {
+    margin-top: 14px;
+    font-size: 0.9375rem;
+    color: var(--muted);
+  }
+  .nothing {
+    margin-top: 12px;
+    color: var(--muted);
+  }
+
+  /* The twelfth man: a square for everyone who gives every month. */
+  .fans {
+    columns: 4;
+    column-gap: 40px;
+    margin-top: 36px;
+    border-top: 1px solid var(--text);
+  }
+  .fans li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    break-inside: avoid;
+    border-bottom: 1px solid var(--rule);
+  }
+  .tick {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--line);
+  }
+  .tick.on {
+    border-color: var(--green);
+    background: var(--green);
+  }
+  button.tick:not(.on):hover {
+    border-color: var(--green);
+    background: linear-gradient(var(--green), var(--green)) center / 8px 8px no-repeat;
+  }
+  i.tick {
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    margin-right: 8px;
+    vertical-align: -2px;
+  }
+  .fans li > button:last-child {
+    display: flex;
+    flex: 1;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+    padding: 9px 0;
+  }
+  .fans b {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fans span {
+    flex: none;
+    font-size: 0.9375rem;
+    color: var(--muted);
+  }
+  .fans li:hover b {
+    color: var(--green);
+  }
+  .keys .btn-line {
+    margin-left: auto;
+  }
+  section .gone {
+    max-width: none;
+    margin: 12px 0 0;
+    font-size: 0.9375rem;
+    text-align: left;
+  }
+
+  /* ---------- Match stats ---------- */
+  .stats {
+    margin-top: 36px;
+  }
+  .teams,
+  .stat {
+    display: grid;
+    grid-template-columns: 1fr 210px 1fr;
+    align-items: center;
+  }
+  .teams {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--text);
+    font-size: 1.6rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+  .teams > :last-child {
+    text-align: right;
+  }
+  .teams small,
+  .teams .vs {
+    display: block;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--muted);
+  }
+  .teams .vs {
+    text-align: center;
+  }
+  .stat {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .stat .n {
+    min-width: 92px;
+    font-size: 1.5rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+  .stat .half {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .stat .half:last-child {
+    flex-direction: row-reverse;
+  }
+  .stat .half:last-child .n {
+    text-align: right;
+  }
+  .stat .track {
+    display: flex;
+    flex: 1;
+    height: 14px;
+  }
+  .stat .half:first-child .track {
+    justify-content: flex-end;
+  }
+  .stat .track i {
+    display: block;
+  }
+  .stat .name {
+    color: var(--muted);
+    text-align: center;
+  }
+  .routes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 210px;
+    margin-top: 34px;
+  }
+  .routes table {
+    align-self: start;
+    table-layout: fixed;
+  }
+  .routes :is(th, td):first-child {
+    width: 28%;
+  }
+  .routes :is(th, td):not(:first-child) {
+    text-align: right;
+  }
+  .lesson {
+    max-width: 40em;
+    margin-top: 30px;
+    font-size: 1.35rem;
+    line-height: 1.4;
+    letter-spacing: -0.015em;
+  }
+
+  /* ---------- The captain, the order things open up, and the substitute ---------- */
+  section.last {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr;
+    gap: 56px;
+  }
+  .last > div {
+    padding-top: 18px;
+    border-top: 1px solid var(--text);
+  }
+  .last .sub {
+    margin-bottom: 14px;
+    color: var(--muted);
+  }
+  .cap {
+    display: grid;
+    grid-template-columns: 170px 1fr;
+    gap: 26px;
+    align-items: center;
+  }
+  .cap.plain {
+    grid-template-columns: 1fr;
+  }
+  .cap img {
+    width: 170px;
+  }
+  .steps li + li {
+    border-top: 1px solid var(--rule);
+  }
+  .steps li > * {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 0;
+    line-height: 1.35;
+  }
+  .steps span {
+    flex: none;
+    font-size: 0.875rem;
+  }
+  .steps .done {
+    color: var(--green);
+    font-weight: 500;
+  }
+  .steps .wait {
+    color: var(--muted);
+  }
+  .steps .flag i {
+    display: block;
+    padding: 1px 8px;
+    background: var(--sun);
+    color: #141414;
+    font-style: normal;
+  }
+  /* "Tuesday" turns into "Done?" when you point at it. */
+  .steps .flag i + i,
+  .steps button:is(:hover, :focus-visible) .flag i:not(:last-child) {
+    display: none;
+  }
+  .steps button:is(:hover, :focus-visible) .flag i + i {
+    display: block;
+  }
+  .steps button:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--sun);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .last .boots {
+    width: 100%;
+    height: 190px;
+    margin: 18px 0 14px;
+    object-fit: cover;
+    object-position: 50% 74%;
+  }
+  .foot {
+    margin-top: 80px;
+    padding: 18px 0 40px;
+    border-top: 1px solid var(--rule);
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+</style>

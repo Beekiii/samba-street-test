@@ -236,6 +236,23 @@ To go back to a local CSV file, set `SHEET_ID = ""` in `src/dashboard/config.ts`
 
 Later, donors will be able to log in and see this page. That needs a host with login protection; the switch is in `astro.config.mjs`.
 
+## Funding dashboard (private)
+
+Who to ask next, whose turn it is and what's in the bank: a pitch with a shirt for every person, club and business. It only runs on your own laptop and is **not** part of `npm run build`, so it never goes online.
+
+- **Open it:** click the Samba Street icon in the Dock. While `npm run dev` is running, it's also at http://localhost:4321/dashboard/funding. It stops by itself ten minutes after you close the page. If the page can't connect any more, click the icon again.
+- **Update it:** everything goes by clicking. Drag a shirt or click it and fill in the yellow card. "New signing" on the bench adds someone.
+- **Monthly donors** only count from their first payment, which you tick once under "The twelfth man." After that, their gift is added every month by itself.
+- **The bank shows something else?** Click "Correct the bank amount" and type what the bank says. The difference, for example payment costs, becomes its own line.
+- **Your data** is in `private/funding.json`. Git ignores the whole `private` folder, so the names and amounts never reach GitHub. Before the first change of each day, the old version is copied to `private/backups/`. Those copies are on the same laptop, so save the `private` folder somewhere else now and then too.
+- **Put a backup back:** close the page, replace `private/funding.json` with the copy, and open the page again.
+
+### On another laptop
+
+1. Copy the `private` folder from the old laptop: it isn't on GitHub.
+2. Run `npm install`, and then `zsh src/dashboard/funding/make-app.sh` to make the icon. Do this last step again if you move the project folder.
+3. Drag `private/Samba Street.app` into the Dock.
+
 ## Online
 
 The site is live at **https://sambastreet.charity**, hosted for free on GitHub Pages.

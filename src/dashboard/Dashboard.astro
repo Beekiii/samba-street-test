@@ -56,7 +56,7 @@ const tip = (m: (typeof months)[number]) =>
   <div class="dash" style={`--in:${COLOR_IN};--out:${COLOR_OUT}`}>
     <nav class="wrap top">
       <a href="/" class="wordmark">{SITE_NAME}</a>
-      <span class="private">Private · only on your computer</span>
+      <span class="private"><a href="/dashboard/funding">Funding</a>Private · only on your computer</span>
     </nav>
 
     <header class="wrap head">
@@ -416,6 +416,10 @@ const tip = (m: (typeof months)[number]) =>
     font-size: 0.875rem;
     color: var(--muted);
     text-align: right;
+  }
+  .private a {
+    margin-right: 20px;
+    color: var(--text);
   }
 
   .head {

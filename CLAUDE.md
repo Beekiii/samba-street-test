@@ -153,6 +153,16 @@ Unsplash blocks scripted downloads from its website. Downloading straight from `
 - **Chart colours:** green `#0a7d55` for money in and amber `#d9a000` for money out. They were checked for colour-blind safety and are slightly brighter than the brand colours for that reason. Charts are plain HTML/CSS and SVG, with a small inline script for tooltips.
 - The user was very happy with how clean the dashboard looks. Keep new features in the same style.
 
+## Funding dashboard (added Dec 2026)
+
+- **What:** a private page at `/dashboard/funding` (dev only, like the finance dashboard) that shows who to ask, whose turn it is and what's in the bank. Every person, club and business is a shirt on a pitch. The user chose option B, "The ball is at your feet.", from three mockups (2026-12-13). Only the user uses it, only on a laptop, and updates it by clicking.
+- **Never put names of donors, clubs or sponsors, or any of its amounts, in the code, the README or this file:** the repo is public. They are only in `private/funding.json`, which git ignores, with a copy per day in `private/backups/`.
+- **Don't test with the real file.** Put a `funding.json` in another folder and start with `FUNDING_DIR=<that folder> npx astro dev --port 4612`.
+- **Decided with the user:** only people whose first payment is in count as monthly donors, the others "said yes"; the headline counts what has to be done within seven days; after a week without an answer (or on a chosen date) the ball rolls back to us; businesses are locked until the registration is ticked; whoever pays for the gear wears the armband and doesn't count towards the goal.
+- **Files**, all in `src/dashboard/funding/`: `numbers.ts` (every sum), `pitch.ts`, `sections.ts`, `cards.ts` and `page.ts` (what you see and click), `storage.mjs` (reads and saves, only for the page itself on localhost), `open.sh` and `make-app.sh` (the Dock icon). Check the sums with `node --test src/dashboard/funding/numbers.test.ts`.
+- **Dock icon:** `private/Samba Street.app` starts `astro dev` in the background on port 4610, and stops ten minutes after the page is closed. The user can have it open while you work: every code change reloads their page (a card that's being filled in survives that).
+- **Not connected** to the stand on the website, `data/seats.csv` or the Google Sheet. Once there is a payment provider, the stand's donors could come in by themselves.
+
 ## Checking changes
 
 - `npm run build` must pass.

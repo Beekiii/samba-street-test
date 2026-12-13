@@ -1,0 +1,730 @@
+// The funding dashboard in the browser: it shows everything, reacts to clicks and drags, and
+// saves every change. The sums are in numbers.ts, the drawings in pitch.ts, the cards in cards.ts.
+import * as cards from "./cards";
+import type { Answers, Card } from "./cards";
+import {
+  ROUTES, STAGES, addDays, changeAmount, currentStep, eur, formatDate, isDonor, isLocked, numbers, parseAmount, parseJoined, resumeGift,
+  stopGift, stopped, sum, today,
+  type Contact, type Funding, type Gift, type Numbers, type Route, type Step,
+} from "./numbers";
+import { chip, esc, moreChip, newChip, pitch, stageAt, zoneNames, type Shirt } from "./pitch";
+import * as sections from "./sections";
+
+const DATA = "/dashboard/funding/data";
+const UNSAVED = "samba-funding-unsaved";
+const OPEN = "samba-funding-open";
+
+const root = document.getElementById("funding")!;
+const part = (id: string) => document.getElementById(id)!;
+const dialog = part("card") as HTMLDialogElement;
+const notice = part("notice");
+
+let data: Funding;
+let now = today();
+/** The open card next to the pitch, and the one on top of the page. */
+let side: { card: Card; answers: Answers } | null = null;
+let modal: { card: Card; answers: Answers } | null = null;
+/** Who just scored: that's the headline until the next click. */
+let scored: string | null = null;
+let showAll = false;
+let showAllEuros = false;
+
+const newId = () => crypto.randomUUID().slice(0, 8);
+const contactOf = (id: string) => data.contacts.find((c) => c.id === id);
+const giftOf = (id: string) => data.gifts.find((g) => g.id === id);
+
+// ---------- Saving ----------
+
+const undoList: { data: Funding; what: string }[] = [];
+
+/** Every change goes through here: it can be undone, it shows, and it's saved. */
+function change(what: string, edit: (f: Funding) => void, goal: string | null = null) {
+  undoList.push({ data: structuredClone(data), what });
+  if (undoList.length > 50) undoList.shift();
+  scored = goal;
+  edit(data);
+  render();
+  save();
+}
+
+function undo() {
+  const last = undoList.pop();
+  if (!last) return;
+  // The version number belongs to the file, not to the moment we go back to.
+  data = { ...last.data, rev: data.rev };
+  side = modal = scored = null;
+  render();
+  save();
+}
+
+let saving = false;
+let saveAgain = false;
+async function save() {
+  // One at a time, so a later change can never be overtaken by an earlier one.
+  if (saving) return void (saveAgain = true);
+  saving = true;
+  try {
+    do {
+      saveAgain = false;
+      // If it goes wrong, the change is still here after the page reloads.
+      localStorage.setItem(UNSAVED, JSON.stringify(data));
+      const answer = await fetch(DATA, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      const result = await answer.json();
+      if (answer.status === 409) {
+        localStorage.removeItem(UNSAVED);
+        use(result.current);
+        tell("You changed something in another window. This is the latest version, without your last click here.");
+        return;
+      }
+      if (!answer.ok) {
+        // Refused (4xx): after a reload it shouldn't try the same again.
+        if (answer.status < 500) localStorage.removeItem(UNSAVED);
+        tell(result.message, true);
+        return;
+      }
+      data.rev = result.rev;
+      localStorage.removeItem(UNSAVED);
+      tell(null);
+    } while (saveAgain);
+  } catch {
+    tell("Not saved yet: the dashboard has stopped. Click the Samba Street icon in your Dock, then this page saves your change by itself.", true);
+  } finally {
+    saving = false;
+  }
+}
+
+function tell(text: string | null, again = false) {
+  notice.hidden = !text;
+  notice.innerHTML = text ? `<p>${esc(text)}</p><button type="button" data-do="${again ? "save" : "understood"}">${again ? "Try again" : "Got it"}</button>` : "";
+}
+
+/** Starts again from what is in the file. */
+function use(fresh: Funding) {
+  data = fresh;
+  undoList.length = 0;
+  side = modal = scored = null;
+  render();
+}
+
+async function load() {
+  const answer = await fetch(DATA);
+  const result = await answer.json();
+  if (!answer.ok) throw new Error(result.message);
+  return result as Funding;
+}
+
+async function start() {
+  try {
+    const fresh = await load();
+    const kept = localStorage.getItem(UNSAVED);
+    const unsaved = kept ? (JSON.parse(kept) as Funding) : null;
+    // A change that couldn't be saved last time. Only if nothing else has changed since.
+    use(unsaved?.rev === fresh.rev ? unsaved : fresh);
+    reopen(JSON.parse(sessionStorage.getItem(OPEN) ?? "{}"));
+    sessionStorage.removeItem(OPEN);
+    if (unsaved) {
+      if (unsaved.rev === fresh.rev) await save();
+      else localStorage.removeItem(UNSAVED);
+    }
+  } catch (e) {
+    part("top").innerHTML = `<h1>No data<span class="dot">.</span></h1><p class="broken">${esc(e instanceof Error ? e.message : e)}</p>`;
+    root.classList.add("empty");
+  }
+}
+
+// The page reloads by itself when the code of the website changes. What was being filled in at
+// that moment comes back.
+addEventListener("pagehide", () => sessionStorage.setItem(OPEN, JSON.stringify({ side, modal })));
+function reopen(kept: { side?: typeof side; modal?: typeof modal }) {
+  const exists = ({ card }: { card: Card }) => !("id" in card) || [...data.contacts, ...data.gifts, ...data.opening].some((x) => x.id === card.id);
+  if (kept.side && exists(kept.side)) side = kept.side;
+  if (kept.modal && exists(kept.modal)) modal = kept.modal;
+  if (side || modal) render();
+}
+
+/** Back in this window: the day can have changed, or the file in another window. */
+async function lookAgain() {
+  if (document.hidden || !data || saving || localStorage.getItem(UNSAVED)) return;
+  const fresh = await load().catch(() => null); // not running: the next change says so
+  if (fresh && fresh.rev > data.rev && !saving) {
+    const open = { side, modal };
+    use(fresh);
+    reopen(open);
+  }
+  if (today() !== now) {
+    now = today();
+    render();
+  }
+}
+document.addEventListener("visibilitychange", lookAgain);
+addEventListener("focus", lookAgain);
+
+// ---------- Showing ----------
+
+/** What a contact has brought in so far, or why it's still on the bench. */
+function smallText(c: Contact, n: Numbers) {
+  if (c.stage === 0) {
+    if (isLocked(data, c)) return "after the registration";
+    if (c.route === "parents") return "for its parents";
+    if (c.route === "clubs") return "as a sponsor";
+    if (c.id === "door") {
+      if (n.beforeHalf) return n.bank >= n.half ? "not needed" : `on from ${formatDate(data.plan.half, { day: "numeric", month: "long" })}`;
+      return n.onHalf >= n.half ? "not needed" : "can come on";
+    }
+  }
+  if (c.stage !== 4) return "";
+  if (c.captain) return c.brings || "the gear";
+  const gifts = data.gifts.filter((g) => g.contact === c.id && !stopped(g, now));
+  if (ROUTES[c.route].side === "supporters") return donors(gifts);
+  const paid = gifts.filter((g) => g.from && g.from <= now);
+  const list = paid.length ? paid : gifts;
+  const once = sum(list.filter((g) => g.kind !== "monthly"), (g) => g.amount);
+  const monthly = sum(list.filter((g) => g.kind === "monthly"), (g) => g.amount);
+  const amount = [once && eur(once), monthly && `${eur(monthly)} a month`].filter(Boolean).join(" + ");
+  return amount && !paid.length ? `${amount} promised` : amount;
+}
+
+function donors(gifts: Gift[]) {
+  const paying = gifts.some((g) => g.from && g.from <= now);
+  return paying ? `${gifts.length} ${gifts.length === 1 ? "donor" : "donors"}` : `${gifts.length} said yes`;
+}
+
+/** Every shirt that plays. People you know become part of "Own network" once they said yes. */
+function shirts(n: Numbers): Shirt[] {
+  const list = data.contacts
+    .filter((c) => c.stage !== "out" && !(c.route === "network" && c.stage === 4))
+    .map((c): Shirt => {
+      const open = side?.card.kind === "contact" && side.card.id === c.id ? Number(side.answers.stage) : null;
+      return {
+        id: c.id, name: c.name, small: smallText(c, n), side: ROUTES[c.route].side,
+        look: c.captain ? "captain" : isLocked(data, c) ? "locked" : "plain",
+        stage: (open ?? c.stage) as Shirt["stage"],
+        ball: n.us.some((b) => b.kind === "contact" && b.id === c.id),
+      };
+    });
+  const network = data.gifts.filter((g) => g.route === "network" && (g.kind === "monthly" || g.asked) && !stopped(g, now));
+  if (network.length) {
+    list.push({ id: "network", name: "Own network", small: donors(network), side: "supporters", look: "plain", stage: 4, ball: false });
+  }
+  return list;
+}
+
+function render() {
+  const n = numbers(data, now);
+  part("top").innerHTML = sections.top(data, n, now, new Date().getHours(), scored, undoList.at(-1)?.what ?? null);
+  part("bank").innerHTML = sections.bank(data, n, now, showAllEuros);
+  part("twelfth-man").innerHTML = sections.twelfthMan(data, n, now);
+  part("stats").innerHTML = sections.stats(n);
+  part("last").innerHTML = sections.last(data, n, now, root.dataset.boots!);
+  renderPlay(n);
+  renderDialog();
+}
+
+/** Everyone who said no, the latest first. */
+const saidNo = () => data.contacts.filter((c) => c.stage === "out").sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
+
+/** The bench: two rows at most, so there's room left for the pitch. The ball sits in front. */
+function drawBench(list: Shirt[], selected: string | null) {
+  const bench = part("bench");
+  const order = [...list].sort((a, b) => Number(b.ball) - Number(a.ball));
+  const out = saidNo();
+  const draw = (more: number) => {
+    bench.innerHTML = `<span class="t">On the bench</span>${order.slice(0, order.length - more).map((s) => chip(s, s.id === selected)).join("")}${more ? moreChip(more, 0, null) : ""}${newChip(side?.card.kind === "new")}
+      ${out.length ? `<p class="gone">Said no: ${out.slice(0, 3).map((c) => `<button type="button" data-open="${c.id}" data-kind="contact">${esc(c.name)}</button>`).join(", ")}${out.length > 3 ? ` and <button type="button" data-do="more" data-zone="out">${out.length - 3} more</button>` : ""}</p>` : ""}`;
+    return Math.round(bench.clientHeight / bench.querySelector<HTMLElement>(".chip.new")!.offsetHeight);
+  };
+  let more = 0;
+  while (draw(more) > 2 && more < order.length) more++;
+}
+
+/** The pitch, the bench and what is beside them. Shirts walk to their new spot. */
+function renderPlay(n = numbers(data, now), walk = true) {
+  const field = part("pitch");
+  const places = () => new Map([...root.querySelectorAll<HTMLElement>("[data-shirt]")].map((e) => [e.dataset.shirt!, e.getBoundingClientRect()]));
+  const before = places();
+
+  const all = shirts(n);
+  const selected = side?.card.kind === "contact" ? side.card.id : side?.card.kind === "network" ? "network" : null;
+  drawBench(all.filter((s) => s.stage === 0), selected);
+  // The pitch gets what the headline and the bench leave of the first screen.
+  const above = field.getBoundingClientRect().top - part("top").getBoundingClientRect().top;
+  const height = Math.round(Math.min(700, Math.max(360, innerHeight - above - part("bench").offsetHeight - 40)));
+  field.style.height = `${height}px`;
+  const drawn = pitch(all.filter((s) => s.stage > 0), selected, field.clientWidth, height);
+  field.innerHTML = drawn.html;
+  field.dataset.size = drawn.size;
+
+  if (walk && before.size && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const [id, to] of places()) {
+      const from = before.get(id);
+      const [x, y] = from ? [from.left - to.left, from.top - to.top] : [0, 0];
+      if (Math.hypot(x, y) < 2) continue;
+      root.querySelector(`[data-shirt="${id}"]`)!.animate([{ translate: `${x}px ${y}px` }, { translate: "0 0" }], { duration: 260, easing: "ease-out" });
+    }
+  }
+  renderSide(n);
+}
+
+function renderSide(n = numbers(data, now)) {
+  const html = () => {
+    const card = side?.card;
+    if (card?.kind === "contact") return cards.contactCard(data, contactOf(card.id)!, side!.answers, now);
+    if (card?.kind === "network") return cards.networkCard(data, now);
+    if (card?.kind === "new") return cards.newCard(side!.answers, now);
+    if (card?.kind === "more") {
+      if (card.zone === "out") {
+        return cards.moreCard("Not this time", "Said no", saidNo().map((c) => ({ id: c.id, name: c.name, text: c.since ? formatDate(c.since, { day: "numeric", month: "long" }) : "" })));
+      }
+      const here = shirts(n).filter((s) => String(s.stage) === card.zone && s.look !== "captain" && (!card.side || s.side === card.side));
+      return cards.moreCard(STAGES[Number(card.zone)], "Everyone here", here.map((s) => ({ id: s.id, name: s.name, text: s.small || contactOf(s.id)?.next || "" })));
+    }
+    return sections.lists(n, now, showAll);
+  };
+  keepFocus(part("side"), html());
+}
+
+function renderDialog() {
+  if (!modal) return dialog.open ? dialog.close() : undefined;
+  const { card, answers } = modal;
+  const html =
+    card.kind === "gift" ? cards.giftCard(data, giftOf(card.id)!, answers, now)
+    : card.kind === "money" ? cards.moneyCard(data, card, answers, now)
+    : card.kind === "bank" ? cards.bankCard(numbers(data, now), answers)
+    : card.kind === "step" ? cards.stepCard(data, data.opening.find((s) => s.id === card.id)!, answers, now)
+    : "";
+  keepFocus(dialog, html);
+  if (!dialog.open) dialog.showModal();
+}
+
+/** Replaces the content, and puts the cursor back where it was. */
+function keepFocus(box: HTMLElement, html: string) {
+  const old = document.activeElement as HTMLInputElement | null;
+  const inside = old && box.contains(old) && old.name;
+  const at = inside && "selectionStart" in old ? [old.selectionStart, old.selectionEnd] : null;
+  box.innerHTML = html;
+  if (!inside) return;
+  const same = [...box.querySelectorAll<HTMLInputElement>(`[name="${old.name}"]`)];
+  const next = same.find((e) => e.value === old.value) ?? same[0];
+  next?.focus({ preventScroll: true });
+  if (at && at[0] != null) next?.setSelectionRange?.(at[0], at[1]);
+}
+
+// ---------- Opening and closing cards ----------
+
+function openSide(card: Card, answers: Answers = {}) {
+  scored = null;
+  side = { card, answers };
+  render();
+}
+
+function openContact(id: string, stage: number | null = null) {
+  const c = contactOf(id);
+  if (!c) return;
+  openSide({ kind: "contact", id }, cards.contactAnswers(data, c, stage, now));
+  // Just moved: straight to the first thing that has to be filled in.
+  if (stage != null) part("side").querySelector<HTMLElement>('[name="asked"], [name="amount"], [name="brings"], [name="next"]')?.focus({ preventScroll: true });
+}
+
+function openDialog(card: Card, answers: Answers) {
+  scored = null;
+  modal = { card, answers };
+  renderDialog();
+}
+
+function openGift(id: string) {
+  const g = giftOf(id);
+  if (g) openDialog({ kind: "gift", id }, cards.giftAnswers(g, now));
+}
+
+function openMoney(route: Route | null, monthly: boolean) {
+  const card = { kind: "money" as const, route, monthly };
+  openDialog(card, cards.moneyAnswers(card, now, data));
+}
+
+function openStep(id: string) {
+  const s = data.opening.find((x) => x.id === id);
+  if (s) openDialog({ kind: "step", id }, cards.stepAnswers(s));
+}
+
+dialog.addEventListener("close", () => (modal = null));
+
+// ---------- Filling in a card ----------
+
+/** The open card a form belongs to. */
+const cardOf = (form: Element) => (dialog.contains(form) ? modal! : side!);
+
+function readForm(form: HTMLFormElement, open: { answers: Answers }) {
+  open.answers = { ...open.answers, ...(Object.fromEntries(new FormData(form)) as Answers) };
+  form.querySelectorAll<HTMLInputElement>("input[type=checkbox]").forEach((e) => (open.answers[e.name] = e.checked ? "on" : ""));
+}
+
+const refresh = (form: Element) => (dialog.contains(form) ? renderDialog() : renderPlay());
+
+root.addEventListener("input", (e) => {
+  const input = e.target as HTMLInputElement;
+  const form = input.closest("form");
+  if (!form) return;
+  const open = cardOf(form);
+  const before = open.answers;
+  readForm(form, open);
+  const a = open.answers;
+
+  if (open.card.kind === "contact") {
+    const c = contactOf(open.card.id)!;
+    if (input.name === "stage") {
+      // Another zone asks other things.
+      open.answers = { ...cards.contactAnswers(data, c, Number(a.stage), now), name: a.name, notes: a.notes };
+    } else if (input.name === "turn") {
+      // The other side has the ball, so there's another step and another day.
+      const own = (c.turn ?? "none") === a.turn && String(c.stage) === a.stage;
+      if (before.next === c.next || own) a.next = own ? c.next : "";
+      a.due = own ? (c.due ?? "") : a.turn === "them" ? addDays(now, 7) : "";
+    }
+  } else if (open.card.kind === "step" && input.name === "turn") {
+    a.due = a.turn === "them" ? addDays(now, 7) : "";
+  } else if (open.card.kind === "money" && input.name === "kind") {
+    if (a.kind === "monthly" && !a.amount) a.amount = String(data.plan.gift);
+  }
+
+  // Typing (dates too) only updates the hints. The card itself is drawn again when a choice
+  // changes, or when a field appears or disappears.
+  const typed = input.matches('textarea, input:not([type="radio"], [type="checkbox"])');
+  const appeared = ["joined", "amount", "next"].includes(input.name) && !before[input.name]?.trim() !== !a[input.name]?.trim();
+  if (!typed || appeared) return refresh(form);
+  const hint = form.querySelector("[data-joined]");
+  if (hint) hint.textContent = cards.joinedHint(a.joined, data.plan.gift);
+  form.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.date === a[b.dataset.pick!])));
+  if (form.querySelector("[data-gap]")) renderDialog();
+});
+
+/** Shows what's missing on the card itself. */
+function wrong(form: Element, text: string, name: string) {
+  const p = form.querySelector<HTMLElement>(".wrong")!;
+  p.textContent = text;
+  p.hidden = false;
+  form.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
+  return false;
+}
+const AMOUNT = "Fill in an amount, for example 10 or 12,50.";
+
+/** The day money came in, or null if it's only promised. */
+const paidOn = (a: Answers) => (a.paid === "yes" ? a.from || now : null);
+
+root.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const form = e.target as HTMLFormElement;
+  const open = cardOf(form);
+  readForm(form, open);
+  const { card, answers: a } = open;
+  if (card.kind === "contact") playOn(form, card.id, a);
+  if (card.kind === "new") sign(form, a);
+  if (card.kind === "gift") saveGift(form, card.id, a);
+  if (card.kind === "money") addMoney(form, card, a);
+  if (card.kind === "bank") correct(form, a);
+  if (card.kind === "step") {
+    modal = null;
+    change("the step", (f) => {
+      const s = f.opening.find((x) => x.id === card.id)!;
+      Object.assign(s, { turn: a.turn, next: a.next.trim() || s.next, due: a.due || null, since: s.turn === a.turn ? s.since : now });
+    });
+  }
+});
+
+/** Keeps the step that's over in the build-up. */
+function remember(c: Contact) {
+  if (c.next || c.stage !== 0) (c.history ??= []).push({ date: now, stage: c.stage, turn: c.turn, next: c.next });
+}
+
+function playOn(form: Element, id: string, a: Answers) {
+  const c = contactOf(id)!;
+  const stage = Number(a.stage) as Contact["stage"];
+  const name = a.name.trim();
+  if (!name) return wrong(form, "Fill in a name.", "name");
+  if (isLocked(data, c) && c.stage !== "out") {
+    side = null;
+    return change(name, (f) => void Object.assign(f.contacts.find((x) => x.id === id)!, { name, notes: a.notes.trim() }));
+  }
+
+  // What the goal brought in.
+  const gifts: Gift[] = [];
+  const gift = (g: Partial<Gift>): Gift => ({
+    id: newId(), name, route: c.route, contact: id, kind: "once", amount: 0, yes: now, from: paidOn(a), until: null, ...g,
+  });
+  const crowd = c.route === "parents" || c.route === "door";
+  const count = (text: string) => (/^\s*\d*\s*$/.test(text) ? Number(text) : null);
+  const asked = count(a.asked);
+  const no = count(a.no);
+  if (stage === 4 && !c.captain) {
+    const before = data.gifts.some((g) => g.contact === id);
+    if (crowd) {
+      if (asked == null) return wrong(form, "How many did you ask? Only a number.", "asked");
+      if (no == null) return wrong(form, "How many said no? Only a number.", "no");
+      parseJoined(a.joined, data.plan.gift).forEach((p) => gifts.push(gift({ ...p, kind: "monthly" })));
+    } else if (a.amount.trim() || !before) {
+      const amount = parseAmount(a.amount);
+      if (!amount) return wrong(form, AMOUNT, "amount");
+      gifts.push(gift({ amount, kind: a.kind as Gift["kind"], asked: true }));
+    }
+  }
+
+  const turn = a.turn === "none" ? null : (a.turn as Contact["turn"]);
+  const next = turn ? a.next.trim() : "";
+  const goal = gifts.length || (stage === 4 && c.stage !== 4);
+  side = null;
+  change(name, (f) => {
+    const x = f.contacts.find((y) => y.id === id)!;
+    if (x.stage !== stage || x.turn !== turn || x.next !== next) {
+      remember(x);
+      x.since = now;
+    }
+    Object.assign(x, { name, stage, turn, next, due: turn ? a.due || null : null, notes: a.notes.trim() });
+    if (stage === 4 && crowd) Object.assign(x, { asked: asked || 0, no: no || 0 });
+    if (stage === 4 && x.captain) {
+      x.brings = a.brings.trim();
+      x.steps?.forEach((s) => (s.done ??= now));
+    }
+    f.gifts.push(...gifts);
+  }, goal ? name : null);
+}
+
+function sign(form: Element, a: Answers) {
+  const name = a.name.trim();
+  if (!name) return wrong(form, "Fill in a name.", "name");
+  const routes: Route[] = a.who === "person" ? ["network"] : a.who === "business" ? ["business"] : [a.parents && "parents", a.sponsor && "clubs"].filter(Boolean) as Route[];
+  if (!routes.length) return wrong(form, "Choose at least one: their parents, or a sponsor deal.", "parents");
+  const next = a.next.trim();
+  side = null;
+  change(`new signing ${name}`, (f) => {
+    routes.forEach((route, i) => {
+      // One first step, so one ball: the second shirt of a club waits for the first.
+      const turn = next && i === 0 ? "us" : null;
+      f.contacts.push({ id: newId(), name, route, stage: 0, turn, next: turn ? next : "", due: turn ? a.due || null : null, since: now, notes: "", history: [] });
+    });
+  });
+}
+
+function saveGift(form: Element, id: string, a: Answers) {
+  const amount = parseAmount(a.amount);
+  if (!amount) return wrong(form, AMOUNT, "amount");
+  modal = null;
+  change(a.name.trim() || "a gift", (f) => {
+    const g = f.gifts.find((x) => x.id === id)!;
+    g.name = a.name.trim();
+    g.from = paidOn(a);
+    changeAmount(g, amount, now);
+  });
+}
+
+function addMoney(form: Element, card: Extract<Card, { kind: "money" }>, a: Answers) {
+  const name = a.name.trim();
+  const amount = parseAmount(a.amount);
+  const monthly = card.monthly || a.kind === "monthly";
+  if (!name && !monthly) return wrong(form, "Fill in who it's from.", "name");
+  if (!amount) return wrong(form, AMOUNT, "amount");
+  const route = a.route as Route;
+  // Already on the pitch under that name? Then it belongs to that shirt.
+  const same = data.contacts.find((c) => c.route === route && c.name.toLowerCase() === name.toLowerCase());
+  const contact = route === "parents" ? a.contact || null : (same?.id ?? null);
+  modal = null;
+  change(name || "a donor", (f) => {
+    f.gifts.push({ id: newId(), name, route, contact, kind: monthly ? "monthly" : (a.kind as Gift["kind"]), amount, yes: now, from: paidOn(a), until: null });
+  }, card.monthly ? name || "Someone said yes" : null);
+}
+
+function correct(form: Element, a: Answers) {
+  const real = /^\s*0\s*$/.test(a.amount) ? 0 : parseAmount(a.amount);
+  if (real == null) return wrong(form, AMOUNT, "amount");
+  const amount = Math.round((real - numbers(data, now).bank) * 100) / 100;
+  modal = null;
+  if (!amount) return renderDialog();
+  change("the bank amount", (f) => void f.corrections.push({ id: newId(), date: now, amount }));
+}
+
+// ---------- Steps ----------
+
+/** Ticks a step, or takes the tick back. The next one starts waiting from today. */
+function tick(steps: Step[], id: string) {
+  const s = steps.find((x) => x.id === id)!;
+  s.done = s.done ? null : now;
+  const next = currentStep(steps);
+  if (next) next.since = now;
+  return next;
+}
+
+function tickGear(id: string) {
+  const boss = data.contacts.find((c) => c.captain && c.stage !== "out")!;
+  const name = boss.steps!.find((s) => s.id === id)!.name;
+  const last = boss.steps!.filter((s) => !s.done).length === 1 && !boss.steps!.find((s) => s.id === id)!.done;
+  change(name, (f) => {
+    const c = f.contacts.find((x) => x.id === boss.id)!;
+    const next = tick(c.steps!, id);
+    remember(c);
+    // The captain's shirt follows the steps: the next one says whose ball it is.
+    Object.assign(c, { since: now, turn: next?.turn ?? null, next: next?.next ?? "", due: next?.turn === "them" ? addDays(now, 7) : null });
+    if (!next) c.stage = 4;
+    else if (c.stage === 4) c.stage = 3;
+  }, last ? boss.name : null);
+}
+
+const GEAR: Step[] = [
+  { id: "proposal", name: "Proposal sent", turn: "us", next: "Send the proposal", done: null },
+  { id: "quotes", name: "Quotes for the gear", turn: "us", next: "Get the quotes", done: null },
+  { id: "agreed", name: "Amount agreed", turn: "them", next: "Decides about the amount", done: null },
+];
+
+// ---------- Clicks ----------
+
+const actions: Record<string, (el: HTMLElement) => void> = {
+  undo,
+  save,
+  understood: () => tell(null),
+  new: () => {
+    openSide({ kind: "new" }, cards.newAnswers());
+    part("side").querySelector<HTMLElement>('[name="name"]')?.focus({ preventScroll: true });
+  },
+  more: (el) => openSide({ kind: "more", zone: el.dataset.zone!, side: el.dataset.side ?? "" }),
+  all: () => { showAll = true; renderSide(); },
+  "all-euros": () => { showAllEuros = !showAllEuros; render(); },
+  money: () => openMoney(null, false),
+  donor: () => openMoney(side?.card.kind === "network" ? "network" : null, true),
+  correct: () => openDialog({ kind: "bank" }, { amount: "" }),
+  close: (el) => {
+    if (dialog.contains(el)) return dialog.close();
+    side = null;
+    render();
+  },
+  no: () => withContact("said no", (c) => {
+    remember(c);
+    Object.assign(c, { stage: "out", turn: null, next: "", due: null, since: now });
+  }),
+  remove: () => withContact("removed", (c, f) => {
+    f.contacts = f.contacts.filter((x) => x !== c);
+    f.gifts.forEach((g) => g.contact === c.id && (g.contact = null));
+  }),
+  armband: () => withContact("the armband", (c, f) => {
+    // There's only one: whoever had it before doesn't get it back by itself.
+    f.contacts.filter((x) => x.captain).forEach((x) => (x.captain = false));
+    c.captain = true;
+    c.steps ??= structuredClone(GEAR);
+  }),
+  stop: () => withGift("stopped", (g) => stopGift(g, now)),
+  resume: () => withGift("is back", (g) => resumeGift(g, now)),
+  "remove-gift": () => withGift("removed", (g, f) => {
+    f.gifts = f.gifts.filter((x) => x !== g);
+    // Someone you know who didn't say yes after all goes back onto the pitch.
+    const c = f.contacts.find((x) => x.id === g.contact);
+    if (c?.route === "network" && !f.gifts.some((x) => x.contact === c.id)) Object.assign(c, { stage: 3, turn: "us", next: "", since: now });
+  }),
+  "step-done": () => {
+    const { card } = modal!;
+    if (card.kind !== "step") return;
+    modal = null;
+    change("the step", (f) => void tick(f.opening, card.id));
+  },
+};
+
+function withContact(what: string, edit: (c: Contact, f: Funding) => void) {
+  if (side?.card.kind !== "contact") return;
+  const { id } = side.card;
+  const name = contactOf(id)!.name;
+  side = null;
+  change(`${name}, ${what}`, (f) => edit(f.contacts.find((c) => c.id === id)!, f));
+}
+
+function withGift(what: string, edit: (g: Gift, f: Funding) => void) {
+  if (modal?.card.kind !== "gift") return;
+  const { id } = modal.card;
+  const name = giftOf(id)!.name || "a gift";
+  modal = null;
+  change(`${name}, ${what}`, (f) => edit(f.gifts.find((g) => g.id === id)!, f));
+}
+
+let dragged = false;
+root.addEventListener("click", (e) => {
+  if (dragged) return;
+  const target = e.target as HTMLElement;
+  if (target === dialog) return dialog.close(); // next to the card
+  const el = target.closest<HTMLElement>("button");
+  if (!el) return;
+  const { do: action, shirt, open, kind, gift, in: paidIn, correction, undone, gear, pick, date } = el.dataset;
+  if (action) return actions[action](el);
+  if (pick) {
+    const input = el.closest("form")!.querySelector<HTMLInputElement>(`[name="${pick}"]`)!;
+    input.value = input.value === date ? "" : date!;
+    return void input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (shirt === "network" || open === "network") return openSide({ kind: "network" });
+  if (shirt) return openContact(shirt);
+  if (open) return kind === "step" ? openStep(open) : jumpTo(open);
+  if (gift) return openGift(gift);
+  if (paidIn) {
+    const g = giftOf(paidIn)!;
+    return change(`${g.name || "a donor"}, ${isDonor(g) ? "first payment" : "it's in"}`, (f) => void (f.gifts.find((x) => x.id === paidIn)!.from = now));
+  }
+  if (correction) return change("the correction", (f) => void (f.corrections = f.corrections.filter((c) => c.id !== correction)));
+  if (undone) return change("the step", (f) => void tick(f.opening, undone));
+  if (gear) return tickGear(gear);
+});
+
+/** Opens a contact's card, and scrolls up to it when the click was further down the page. */
+function jumpTo(id: string) {
+  openContact(id);
+  if (part("side").getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: "smooth" });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && side && !dialog.open) {
+    side = null;
+    render();
+  }
+});
+
+// ---------- Dragging ----------
+
+let drag: { el: HTMLElement; id: string; x: number; y: number; moving: boolean } | null = null;
+
+root.addEventListener("pointerdown", (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>("[data-shirt]");
+  if (!el || e.button) return;
+  const c = contactOf(el.dataset.shirt!);
+  if (c && !isLocked(data, c)) drag = { el, id: c.id, x: e.clientX, y: e.clientY, moving: false };
+});
+root.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const [x, y] = [e.clientX - drag.x, e.clientY - drag.y];
+  if (!drag.moving) {
+    if (Math.hypot(x, y) < 5) return;
+    drag.moving = true;
+    drag.el.setPointerCapture(e.pointerId);
+    drag.el.classList.add("drag");
+  }
+  drag.el.style.translate = `${x}px ${y}px`;
+});
+root.addEventListener("pointerup", (e) => {
+  if (!drag) return;
+  const { id, moving } = drag;
+  drag = null;
+  if (!moving) return; // a normal click
+  // The browser still sends a click after a drag: that one doesn't count.
+  dragged = true;
+  setTimeout(() => (dragged = false));
+  const field = part("pitch").getBoundingClientRect();
+  const stage = stageAt(e.clientX - field.left, e.clientY - field.top, field.width, field.height);
+  if (stage === contactOf(id)!.stage) return renderPlay();
+  openContact(id, stage);
+});
+root.addEventListener("pointercancel", () => {
+  drag = null;
+  renderPlay();
+});
+
+let frame = 0;
+addEventListener("resize", () => {
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(() => data && part("pitch").clientWidth && renderPlay(undefined, false));
+});
+
+part("zones").innerHTML = zoneNames();
+// The shirts measure their names, so the font has to be there first.
+await Promise.race([document.fonts.load('500 14px "Inter Tight"'), new Promise((done) => setTimeout(done, 1500))]);
+await start();
