@@ -308,7 +308,21 @@ function keepFocus(box: HTMLElement, html: string) {
 
 // ---------- Opening and closing cards ----------
 
+/**
+ * On to something else while a shirt's card is open: what was changed there is saved, as if you
+ * clicked "Play on". False if something is still missing: then that card stays open and says what.
+ */
+function finish() {
+  if (side?.card.kind !== "contact") return true;
+  const { card, answers } = side;
+  const c = contactOf(card.id);
+  if (!c || Object.entries(cards.contactAnswers(data, c, null, now)).every(([key, value]) => answers[key] === value)) return true;
+  renderPlay(); // a shirt that was being dragged goes back first
+  return playOn(part("side").querySelector("form")!, card.id, answers) !== false;
+}
+
 function openSide(card: Card, answers: Answers = {}) {
+  if (!finish()) return;
   scored = null;
   side = { card, answers };
   render();
@@ -317,7 +331,13 @@ function openSide(card: Card, answers: Answers = {}) {
 function openContact(id: string, stage: number | null = null) {
   const c = contactOf(id);
   if (!c) return;
+  if (side?.card.kind === "contact" && side.card.id === id) {
+    // Already open: keep what's filled in, and only follow the shirt if it was dragged.
+    if (stage != null) side.answers = { ...cards.contactAnswers(data, c, stage, now), name: side.answers.name, notes: side.answers.notes };
+    return renderPlay();
+  }
   openSide({ kind: "contact", id }, cards.contactAnswers(data, c, stage, now));
+  if (side?.card.kind !== "contact" || side.card.id !== id) return; // the open card isn't ready yet
   // Just moved: straight to the first thing that has to be filled in.
   if (stage != null) part("side").querySelector<HTMLElement>('[name="asked"], [name="amount"], [name="brings"], [name="next"]')?.focus({ preventScroll: true });
 }
@@ -708,7 +728,8 @@ root.addEventListener("pointerup", (e) => {
   setTimeout(() => (dragged = false));
   const field = part("pitch").getBoundingClientRect();
   const stage = stageAt(e.clientX - field.left, e.clientY - field.top, field.width, field.height);
-  if (stage === contactOf(id)!.stage) return renderPlay();
+  const open = side?.card.kind === "contact" && side.card.id === id;
+  if (stage === (open ? Number(side!.answers.stage) : contactOf(id)!.stage)) return renderPlay();
   openContact(id, stage);
 });
 root.addEventListener("pointercancel", () => {

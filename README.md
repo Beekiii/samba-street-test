@@ -241,7 +241,7 @@ Later, donors will be able to log in and see this page. That needs a host with l
 Who to ask next, whose turn it is and what's in the bank: a pitch with a shirt for every person, club and business. It's on **https://sambastreet.charity/dashboard/funding/**, behind a Google login that only works for you. Nothing on the website links to it, and search engines skip it.
 
 - **Open it:** click the Samba Street icon in the Dock, or go to the address. You only sign in the first time on each laptop.
-- **Update it:** everything goes by clicking. Drag a shirt or click it and fill in the yellow card. "New signing" on the bench adds someone.
+- **Update it:** everything goes by clicking. Drag a shirt or click it and fill in the yellow card. Your change is saved with "Play on", or when you click another shirt. "Close" or Escape cancels it. "New signing" on the bench adds someone.
 - **Monthly donors** only count from their first payment, which you tick once under "The twelfth man." After that, their gift is added every month by itself.
 - **The bank shows something else?** Click "Correct the bank amount" and type what the bank says. The difference, for example payment costs, becomes its own line.
 - **Your data** isn't in this repo and not on the website. It's in a private database at Google ([Firebase](https://console.firebase.google.com/project/samba-street-charity/firestore), project `samba-street-charity`, free, in the Netherlands). Before the first change of each day, a copy of how it was is kept there under `backups`.
