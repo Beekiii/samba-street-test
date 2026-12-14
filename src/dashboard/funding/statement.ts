@@ -97,19 +97,17 @@ export function allTransactions(list: Entry[], now: string, v: View) {
   const tab = (value: string, text: string) => `<button type="button" data-side="${value}" aria-pressed="${side === value}">${text}</button>`;
   const used = [...new Set(list.map((e) => e.category))].sort((a, b) => a.localeCompare(b));
   return `<div class="bar"><h2 class="big">Every transaction${dot}</h2>${list.length ? '<p><button type="button" class="btn-line" data-do="download">Download as a spreadsheet</button></p>' : ""}</div>
-    ${list.length ? `<div class="ledger"><div>
+    <div class="ledger"><div>
       <p class="filter">${tab("", "Everything")}${tab("in", "Money in")}${tab("out", "Money out")}
         <select data-filter="category" aria-label="Category"><option value="">All categories</option>${used.map((c) => `<option ${c === category ? "selected" : ""}>${c}</option>`).join("")}</select>
         <input type="search" name="search" data-filter="search" value="${esc(search)}" placeholder="Search" aria-label="Search" autocomplete="off"></p>
       <div id="found">${found(list, now, v)}</div></div>
-      <aside class="num">${totals(list, "out", "Where it went")}${totals(list, "in", "Where it came from")}</aside></div>`
-    : `<p class="nothing">No money in or out yet. Tick off a first payment on the Funding tab and it shows up here by itself.</p>`}`;
+      <aside class="num">${totals(list, "out", "Where it went")}${totals(list, "in", "Where it came from")}</aside></div>`;
 }
 
 function totals(list: Entry[], side: "in" | "out", title: string) {
   const rows = byCategory(list, side);
-  if (!rows.length) return "";
-  return `<h3 class="mid">${title}</h3><ul class="meters">${rows.map((r) => `<li><p><span>${r.name}</span><span>${eur(r.amount)}</span></p>${meter(r.amount / rows[0].amount, side)}</li>`).join("")}</ul>`;
+  return `<h3 class="mid">${title}</h3><ul class="meters">${rows.map((r) => `<li><p><span>${r.name}</span><span>${eur(r.amount)}</span></p>${meter(r.amount / (rows[0].amount || 1), side)}</li>`).join("")}</ul>`;
 }
 
 /** The list itself, per month. While you filter or search, every month is open. */
@@ -117,15 +115,17 @@ export function found(list: Entry[], now: string, v: View) {
   const { side, category, search } = v.filter;
   const filtering = !!(side || category || search.trim());
   const shown = filtering ? filtered(list, v.filter) : list;
-  if (!shown.length) return `<p class="nothing">Nothing found.</p>`;
-  const keys = [...new Set(shown.map((e) => monthOf(e.date)))];
+  if (filtering && !shown.length) return `<p class="nothing">Nothing found.</p>`;
+  // This month is always there, also when nothing happened yet.
+  const keys = [...new Set([...(filtering ? [] : [monthOf(now)]), ...shown.map((e) => monthOf(e.date))])];
   const years = new Set(list.map((e) => e.date.slice(0, 4))).size > 1;
   return `<table class="all num"><colgroup><col style="width:84px"><col><col style="width:27%"><col style="width:120px"></colgroup>${keys.map((k, i) => {
     const m = month(shown, k);
     const open = filtering || (v.open[k] ?? i < 2);
     const title = `${monthName(k)}${years ? ` ${k.slice(0, 4)}` : ""}`;
     return `<tbody><tr class="head"><th colspan="2" scope="rowgroup">${filtering ? title : `<button type="button" data-fold="${k}" aria-expanded="${open}">${title}</button>`}</th>
-      <td>${m.in ? `<span>${key("in")}${eur(m.in, true)} in</span>` : ""}${m.out ? `<span>${key("out")}${eur(m.out, true)} out</span>` : ""}</td><td>${filtering ? signed(m.net) : eur(m.bank, true)}</td></tr>
+      <td>${m.in || !filtering ? `<span>${key("in")}${eur(m.in, true)} in</span>` : ""}${m.out || !filtering ? `<span>${key("out")}${eur(m.out, true)} out</span>` : ""}</td><td>${filtering ? signed(m.net) : eur(m.bank, true)}</td></tr>
+      ${open && !m.entries.length ? `<tr><td colspan="4" class="none">${list.length ? "Nothing in or out yet this month." : "Nothing in or out yet. Tick off a first payment on the Funding tab and it shows up here by itself."}</td></tr>` : ""}
       ${open ? m.entries.map((e) => `<tr><td>${short(e.date)}</td><td>${name(e, v)}${e.people && v.people === e.key ? names(e) : ""}</td><td>${e.category}</td><td class="${e.amount > 0 ? "plus" : ""}">${signed(e.amount)}</td></tr>`).join("") : ""}</tbody>`;
   }).join("")}</table>`;
 }
