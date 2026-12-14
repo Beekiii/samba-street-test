@@ -6,6 +6,9 @@ import { addMonths, everyEuro, formatDate, isDonor, payments, sum, type Expense,
 /** What money can be spent on. The first three are the monthly budget on the website. */
 export const COSTS = ["Head coach", "Tournaments", "Food and drinks", "Gear", "Bank and admin"];
 
+/** Where money can come from. */
+export const SOURCES = ["Monthly donors", "Sponsors", "Collections", "One-off gifts"];
+
 export type Entry = {
   key: string;
   date: string;
@@ -79,7 +82,7 @@ export function scale(amount: number) {
 
 /** The total of each category, the biggest first. */
 export function byCategory(list: Entry[], side: "in" | "out") {
-  const totals = new Map<string, number>();
+  const totals = new Map((side === "in" ? SOURCES : COSTS).map((c) => [c, 0]));
   for (const e of list) if (e.amount > 0 === (side === "in")) totals.set(e.category, sum([totals.get(e.category) ?? 0, Math.abs(e.amount)], (n) => n));
   return [...totals].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount);
 }
