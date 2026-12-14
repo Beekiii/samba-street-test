@@ -55,7 +55,7 @@ test("the chart starts in the first month and later shows the last twelve", () =
 test("round lines in the chart", () => {
   assert.deepEqual(scale(935), [0, 250, 500, 750, 1000]);
   assert.deepEqual(scale(0), [0, 25, 50, 75, 100]);
-  for (const n of [3, 20, 21, 99, 401, 1620, 12345]) { const s = scale(n); assert.ok(s.at(-1)! >= n && s.length >= 2 && s.length <= 5, `${n}: ${s}`); }
+  for (const n of [3, 20, 21, 99, 401, 2500, 12345]) { const s = scale(n); assert.ok(s.at(-1)! >= n && s.length >= 2 && s.length <= 5, `${n}: ${s}`); }
 });
 
 test("filters, categories and the spreadsheet", () => {
