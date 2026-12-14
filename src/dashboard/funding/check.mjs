@@ -23,5 +23,8 @@ export function problem(data) {
   for (const c of data.corrections) {
     if (!Number.isFinite(c.amount) || !c.date || !isDate(c.date)) return "a correction is incomplete";
   }
+  for (const e of data.expenses ?? []) {
+    if (!e.id || !e.category || !(e.amount > 0) || !e.date || !isDate(e.date)) return `the payment for ${e.name || "something"} is incomplete`;
+  }
   return null;
 }

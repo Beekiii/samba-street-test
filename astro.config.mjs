@@ -1,18 +1,14 @@
 import { defineConfig } from 'astro/config';
 import { FOLDER, fundingStorage } from './src/dashboard/funding/storage.mjs';
 
-// The finance dashboard (/dashboard) only exists while running `npm run dev`. It's left out of
-// `npm run build`, so private data never ends up online. When donors get access, this is where it
-// gets switched on (behind a login).
-// The funding dashboard (/dashboard/funding) is on the website, but empty: the data only comes
-// from a private database after signing in (see src/dashboard/funding/online.ts).
+// The private dashboard (/dashboard/funding) is on the website, but empty: the data only comes from
+// a private database after signing in (see src/dashboard/funding/online.ts).
 const privateDashboard = {
   name: 'private-dashboard',
   hooks: {
     'astro:config:setup': ({ command, injectRoute, updateConfig }) => {
       injectRoute({ pattern: '/dashboard/funding', entrypoint: './src/dashboard/funding/Funding.astro' });
       if (command === 'dev') {
-        injectRoute({ pattern: '/dashboard', entrypoint: './src/dashboard/Dashboard.astro' });
         // Don't watch the test data: every save would make Astro rebuild its list of pages.
         updateConfig({ vite: { server: { watch: { ignored: [(file) => file.startsWith(FOLDER)] } } } });
       }

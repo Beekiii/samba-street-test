@@ -17,6 +17,8 @@ const kit = await getImage({ src: kitPhoto, width: 510 });
   <main id="funding" class="funding closed" data-boots={boots.src} data-kit={kit.src}>
     <section id="door" class="wide door" hidden></section>
     <div id="notice" class="notice" role="status" hidden></div>
+    <nav id="tabs" class="wide tabs" aria-label="Tabs"></nav>
+    <div id="play">
     <header id="top" class="wide top"></header>
     <div class="wide play">
       <div>
@@ -30,6 +32,13 @@ const kit = await getImage({ src: kitPhoto, width: 510 });
     <section id="twelfth-man" class="wide"></section>
     <section id="stats" class="wide"></section>
     <section id="last" class="wide last"></section>
+    </div>
+    <div id="money" hidden>
+      <header id="score" class="wide top"></header>
+      <div id="chart" class="wide chart num"></div>
+      <div id="sides" class="wide sides"></div>
+      <section id="all" class="wide"></section>
+    </div>
     <footer class="wide foot">
       {import.meta.env.DEV ? "Test version, only on this laptop." : <>Private. Only you can open this page. <button type="button" data-do="leave">Sign out</button></>}
     </footer>
@@ -85,7 +94,8 @@ const kit = await getImage({ src: kitPhoto, width: 510 });
     width: min(1560px, 100% - 72px);
     margin-inline: auto;
   }
-  .funding.empty > :not(.top),
+  .funding.empty > :not(#play),
+  .funding.empty #play > :not(.top),
   .funding.closed > :not(.door) {
     display: none;
   }
@@ -146,25 +156,38 @@ const kit = await getImage({ src: kitPhoto, width: 510 });
     grid-template-columns: 1fr auto;
     gap: 8px 48px;
     align-items: end;
-    padding-top: clamp(12px, 2.2vh, 24px);
+    padding-top: 8px;
   }
-  .who {
+  .tabs {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 26px;
+    padding-top: clamp(12px, 2.2vh, 24px);
+  }
+  .tabs a {
+    padding: 4px 0 3px;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    text-decoration: none;
+  }
+  .tabs a:hover {
+    color: var(--text);
+  }
+  .tabs [aria-current] {
+    border-color: var(--sun);
+    color: var(--text);
+    font-weight: 500;
+  }
+  .tabs p {
+    margin-left: auto;
     font-size: 0.9375rem;
     color: var(--muted);
   }
-  .tools {
-    display: flex;
-    justify-content: flex-end;
-    align-self: center;
-    gap: 22px;
-    font-size: 0.9375rem;
-    color: var(--muted);
+  .tabs button {
+    margin-right: 22px;
   }
-  .tools a,
-  .tools button,
+  .tabs button,
   .foot button {
     text-decoration: underline;
     text-decoration-color: var(--line);
@@ -1212,6 +1235,307 @@ const kit = await getImage({ src: kitPhoto, width: 510 });
     margin: 18px 0 14px;
     object-fit: cover;
     object-position: 50% 74%;
+  }
+  /* ---------- The Finances tab ---------- */
+  #money {
+    /* In and out, checked for colour blindness on this background. */
+    --in: #0a7d55;
+    --out: #d9a000;
+  }
+  #money .in {
+    background: var(--in);
+  }
+  #money .out {
+    background: var(--out);
+  }
+  #money .k {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 7px;
+  }
+  #score {
+    padding-top: 20px;
+  }
+  .months {
+    display: flex;
+    gap: 22px;
+    margin-bottom: 8px;
+    font-size: 1.0625rem;
+  }
+  .months b {
+    font-weight: 500;
+  }
+  .months button {
+    color: var(--muted);
+  }
+  .months button:hover {
+    color: var(--text);
+  }
+  .score {
+    display: flex;
+    align-items: start;
+  }
+  .score em {
+    margin: 0 0.24em;
+    font-style: normal;
+    color: var(--line);
+  }
+  .score small {
+    display: block;
+    margin-top: 10px;
+    font-size: 1rem;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+  }
+  .chart {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    margin-top: 30px;
+    padding: 34px 0 0 64px;
+    border-top: 1px solid var(--text);
+  }
+  .chart .grid {
+    position: absolute;
+    inset: 34px 0 auto;
+    height: 230px;
+  }
+  .chart .grid p {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .chart .grid span {
+    position: absolute;
+    top: -0.7em;
+    padding-right: 10px;
+    background: var(--bg);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .month {
+    position: relative;
+    padding-bottom: 12px;
+    text-align: center;
+  }
+  main button.month {
+    text-align: center;
+  }
+  button.month:hover {
+    background: rgb(20 20 20 / 0.04);
+  }
+  button.month[aria-pressed="true"] {
+    background: rgb(245 196 0 / 0.16);
+  }
+  .month .bars {
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    gap: 2px;
+    height: 230px;
+  }
+  .month .bars i {
+    width: 22px;
+    min-height: 2px;
+    border-radius: 4px 4px 0 0;
+  }
+  .month b {
+    display: block;
+    margin-top: 10px;
+    font-weight: 500;
+  }
+  .month small,
+  .month b span {
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .month.future b {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .month .tip {
+    position: absolute;
+    z-index: 2;
+    bottom: calc(100% - 24px);
+    left: 50%;
+    display: none;
+    padding: 8px 12px;
+    background: #141414;
+    color: #fff;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    text-align: left;
+    white-space: nowrap;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .month:is(:hover, :focus-visible) .tip {
+    display: block;
+  }
+  .sides {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 64px;
+    margin-top: 44px;
+  }
+  .sides > div {
+    padding-top: 14px;
+    border-top: 1px solid var(--text);
+  }
+  .sides .sum {
+    margin: 2px 0 8px;
+    font-size: 1.2rem;
+    color: var(--muted);
+  }
+  .sides td:first-child {
+    width: 74px;
+    color: var(--muted);
+  }
+  .sides td:last-child {
+    width: 92px;
+    text-align: right;
+  }
+  .sides .add {
+    margin-top: 20px;
+  }
+  main .sides .btn {
+    padding: 12px 20px;
+    background: var(--sun);
+  }
+  #money td button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .meters li {
+    margin-top: 12px;
+  }
+  .meters p {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .meters small {
+    font-size: inherit;
+    color: var(--muted);
+  }
+  .meter {
+    height: 7px;
+    margin-top: 2px;
+    background: #e9e5da;
+  }
+  .meter i {
+    display: block;
+    height: 100%;
+  }
+  #all .bar {
+    margin-top: 0;
+  }
+  .ledger {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 72px;
+    margin-top: 28px;
+    padding-top: 18px;
+    border-top: 1px solid var(--text);
+  }
+  .ledger aside h3:not(:first-child) {
+    margin-top: 40px;
+  }
+  .filter {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+  }
+  .filter button {
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+  }
+  .filter [aria-pressed="true"] {
+    border-color: var(--sun);
+    color: var(--text);
+    font-weight: 500;
+  }
+  main .filter :is(select, input) {
+    padding: 4px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+  }
+  .filter input {
+    width: 190px;
+    margin-left: auto;
+  }
+  .all {
+    table-layout: fixed;
+  }
+  .all .head :is(th, td) {
+    padding: 26px 0 9px;
+    border-bottom: 1px solid var(--text);
+    font-size: 1rem;
+    vertical-align: bottom;
+  }
+  .all .head th {
+    font-size: 1.6rem;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: var(--text);
+  }
+  .all .head td:last-child {
+    font-size: 1.2rem;
+    font-weight: 500;
+  }
+  .all .head td span {
+    margin-right: 16px;
+  }
+  .all .head button::after {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-left: 12px;
+    border: solid var(--line);
+    border-width: 0 2px 2px 0;
+    vertical-align: 5px;
+    transform: rotate(45deg);
+  }
+  .all .head [aria-expanded="false"]::after {
+    vertical-align: 3px;
+    transform: rotate(-45deg);
+  }
+  .all tr:not(.head) td:nth-child(3),
+  .all td:first-child,
+  .all .head td:not(:last-child) {
+    color: var(--muted);
+  }
+  .all tr:not(.head) td {
+    vertical-align: top;
+  }
+  .all :is(td, th):last-child {
+    text-align: right;
+  }
+  .all .plus {
+    color: var(--in);
+    font-weight: 500;
+  }
+  .more-names::after {
+    content: " ›";
+    color: var(--muted);
+  }
+  .names {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 2px 20px;
+    margin-top: 8px;
+    font-size: 0.9375rem;
+  }
+  .names span {
+    color: var(--muted);
   }
   .foot {
     margin-top: 80px;

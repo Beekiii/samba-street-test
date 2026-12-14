@@ -1,5 +1,5 @@
-// The sums behind the funding dashboard. Only calculations: the names and amounts are in
-// private/funding.json, which never goes online.
+// The sums behind the funding dashboard. Only calculations: the names and amounts are in the
+// private database (see online.ts).
 // Check them with: node --test src/dashboard/funding/numbers.test.ts
 
 // ---------- The data ----------
@@ -80,6 +80,9 @@ export type Gift = {
   asked?: boolean;
 };
 
+/** Money that went out. */
+export type Expense = { id: string; date: string; name: string; category: string; amount: number };
+
 export type Funding = {
   rev: number;
   name: string;
@@ -98,6 +101,8 @@ export type Funding = {
   gifts: Gift[];
   /** Differences between this dashboard and the bank, such as payment costs. */
   corrections: { id: string; date: string; amount: number }[];
+  /** Filled in on the Finances tab. Missing until the first one. */
+  expenses?: Expense[];
 };
 
 // ---------- Dates and euros ----------
@@ -324,12 +329,17 @@ export function numbers(f: Funding, now: string) {
   const half = goal / 2;
 
   // What is (or was, or will be) in the bank on a day, if nothing changes.
+  const spentOn = (date: string) => (f.expenses ?? []).filter((e) => e.date <= date);
   const bankOn = (date: string) =>
-    cents(sum(payments(f, date), (p) => p.amount) + sum(f.corrections.filter((c) => c.date <= date), (c) => c.amount));
+    cents(sum(payments(f, date), (p) => p.amount) + sum(f.corrections.filter((c) => c.date <= date), (c) => c.amount) - sum(spentOn(date), (e) => e.amount));
+  // The goal is the coach and the tournament. What's already paid for those still counts towards it.
+  const forGoal = (date: string) => sum(spentOn(date).filter((e) => e.category === "Head coach" || e.category === "Tournaments"), (e) => e.amount);
+  const savedOn = (date: string) => cents(bankOn(date) + forGoal(date));
   const soFar = payments(f, now);
   const from = (side: Side) => sum(soFar.filter((p) => ROUTES[p.route].side === side), (p) => p.amount);
   const bank = bankOn(now);
-  const onKickoff = bankOn(f.plan.kickoff);
+  const saved = savedOn(now);
+  const onKickoff = savedOn(f.plan.kickoff);
 
   // The monthly donors. Only the ones who really pay count.
   const monthly = f.gifts.filter((g) => isDonor(g) && !stopped(g, now));
@@ -378,13 +388,15 @@ export function numbers(f: Funding, now: string) {
   const rate = parents.yes / parents.asked;
 
   return {
-    goal, half, bank, onKickoff,
-    onHalf: bankOn(f.plan.half),
+    goal, half, bank, saved, onKickoff,
+    /** Spent on anything but the goal. */
+    otherCosts: cents(sum(spentOn(now), (e) => e.amount) - forGoal(now)),
+    onHalf: savedOn(f.plan.half),
     supporters: from("supporters"),
     sponsors: from("sponsors"),
     corrections: sum(f.corrections.filter((c) => c.date <= now), (c) => c.amount),
-    toHalf: Math.max(0, half - bank),
-    toGoal: Math.max(0, goal - bank),
+    toHalf: Math.max(0, half - saved),
+    toGoal: Math.max(0, goal - saved),
     toFind: Math.max(0, goal - onKickoff),
     beforeHalf: now < f.plan.half,
     daysLeft: days(now, f.plan.kickoff),

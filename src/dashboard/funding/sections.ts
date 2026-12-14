@@ -21,19 +21,24 @@ function headline(n: Numbers) {
   return n.them.length ? "Everyone else has the ball" : "The ball is on the spot";
 }
 
-/** `goal` is who just scored: that's the headline until the next click. `undo` is what it undoes. */
-export function top(f: Funding, n: Numbers, today: string, hour: number, goal: string | null, undo: string | null) {
+/** The tabs, and Undo: that works on both. */
+export function tabs(f: Funding, today: string, hour: number, undo: string | null, finances: boolean) {
   const part = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+  const tab = (to: string, text: string, on: boolean) => `<a href="#${to}" ${on ? 'aria-current="page"' : ""}>${text}</a>`;
+  return `<img src="/images/logo-128.png" alt="Samba Street" width="40" height="40">${tab("funding", "Funding", !finances)}${tab("finances", "Finances", finances)}
+    <p>${undo ? `<button type="button" data-do="undo" title="Undo: ${esc(undo)}">Undo</button>` : ""}Good ${part}, ${esc(f.name)}. It's ${formatDate(today, { weekday: "long", day: "numeric", month: "long" })}.</p>`;
+}
+
+/** `goal` is who just scored: that's the headline until the next click. */
+export function top(f: Funding, n: Numbers, goal: string | null) {
   const kickoff =
     n.daysLeft > 0 ? [plural(n.daysLeft, "day"), "to kick-off"]
     : n.daysLeft === 0 ? ["Today", "is kick-off"]
     : [plural(-n.daysLeft, "day"), "since kick-off"];
-  return `<p class="who"><img src="/images/logo-128.png" alt="Samba Street" width="40" height="40">Good ${part}, ${esc(f.name)}. It's ${formatDate(today, { weekday: "long", day: "numeric", month: "long" })}.</p>
-    <p class="tools">${undo ? `<button type="button" data-do="undo" title="Undo: ${esc(undo)}">Undo</button>` : ""}${import.meta.env.DEV ? `<a href="/dashboard">Finances</a>` : ""}</p>
-    <h1>${goal ? `Goal! ${esc(goal)}` : headline(n)}${dot}</h1>
+  return `<h1>${goal ? `Goal! ${esc(goal)}` : headline(n)}${dot}</h1>
     <div class="figs num">
       <a href="#twelfth-man"><b>${n.paying.length} of ${f.plan.donors}</b><span>monthly donors</span></a>
-      <a href="#bank"><b>${eur(n.bank)}</b><span>in the bank, of ${eur(n.goal)}</span></a>
+      <a href="#bank"><b>${eur(n.bank)}</b><span>in the bank${n.saved === n.bank ? `, of ${eur(n.goal)}` : ""}</span></a>
       <div><b>${kickoff[0]}</b><span>${kickoff[1]}</span></div>
     </div>`;
 }
@@ -68,9 +73,9 @@ export function lists(n: Numbers, today: string, all: boolean) {
 // ---------- The bank: a pitch where the halfway line is half of the goal ----------
 
 function bankTitle(n: Numbers) {
-  if (n.bank >= n.goal) return "It's in";
+  if (n.saved >= n.goal) return "It's in";
   if (!n.beforeHalf) return `${eur(Math.ceil(n.toGoal))} from goal`;
-  return n.bank >= n.half ? "Over the halfway line" : `${eur(Math.ceil(n.toHalf))} from the halfway line`;
+  return n.saved >= n.half ? "Over the halfway line" : `${eur(Math.ceil(n.toHalf))} from the halfway line`;
 }
 
 function bankText(f: Funding, n: Numbers) {
@@ -80,14 +85,14 @@ function bankText(f: Funding, n: Numbers) {
   const atKickoff = !before ? "" : n.toFind
     ? `If nothing changes there's ${eur(n.onKickoff)} on ${kickoff}, so ${eur(Math.ceil(n.toFind))} is still to find.`
     : `If nothing changes there's ${eur(n.onKickoff)} on ${kickoff}: enough.`;
-  if (n.bank >= n.goal) {
-    return `${eur(n.bank)} is in the bank${before ? ", before the season has even started" : ""}. Everything it has to pay for is covered.`;
+  if (n.saved >= n.goal) {
+    return `${eur(n.saved)} is in the bank${n.saved === n.bank ? "" : " or already paid"}${before ? ", before the season has even started" : ""}. Everything it has to pay for is covered.`;
   }
   if (!n.beforeHalf) {
     const enough = n.onHalf >= n.half;
     return `On ${half} there was ${eur(n.onHalf)}, so door-to-door ${enough ? "stays on the bench" : "comes on"}. ${before ? atKickoff : n.daysLeft ? `Kick-off was on ${kickoff}.` : "Kick-off is today."}`;
   }
-  if (n.bank >= n.half) return `Door-to-door stays on the bench. ${atKickoff}`;
+  if (n.saved >= n.half) return `Door-to-door stays on the bench. ${atKickoff}`;
   if (!n.onHalf) {
     const money = f.opening.find((s) => s.id === "bank")?.done ? "" : " Until there's a bank account it stays on the spot.";
     return `Halfway is ${eur(n.half)}, and the ball has to be over the line on ${half}.${money}`;
@@ -102,7 +107,7 @@ const stripes = "repeating-linear-gradient(115deg, #a39d8f 0 1.5px, transparent 
 export function bank(f: Funding, n: Numbers, today: string, all: boolean) {
   const part = (amount: number) => (Math.min(Math.max(amount, 0), n.goal) / n.goal) * 100;
   // Costs come off the last part, so the colours always end where the ball is.
-  const now = part(n.bank);
+  const now = part(n.saved);
   const supporters = Math.min(part(n.supporters), now);
   const sponsors = Math.min(part(n.supporters + n.sponsors), now) - supporters;
   const extra = now - supporters - sponsors; // only when a correction adds money
@@ -112,8 +117,8 @@ export function bank(f: Funding, n: Numbers, today: string, all: boolean) {
   const near = Math.abs(now - 50) < 8;
   const label = (at: number, side: string, title: string, text: string, color = "") =>
     `<p class="tag ${side}" style="left:${at}%;${color}"><b>${title}</b>${text}</p>`;
-  const nowTag = !n.bank ? "" : now >= 100 ? label(100, "end", eur(n.bank), "now", "color:var(--accent)")
-    : label(now, near ? (now < 50 ? "end" : "start") : now > 87 ? "end" : now < 4 ? "start" : "", eur(n.bank), "now", "color:var(--accent)");
+  const nowTag = !n.saved ? "" : now >= 100 ? label(100, "end", eur(n.saved), n.saved === n.bank ? "now" : "saved or paid", "color:var(--accent)")
+    : label(now, near ? (now < 50 ? "end" : "start") : now > 87 ? "end" : now < 4 ? "start" : "", eur(n.saved), n.saved === n.bank ? "now" : "saved or paid", "color:var(--accent)");
   const lines = everyEuro(f, today);
   const most = 6;
 
@@ -134,10 +139,10 @@ export function bank(f: Funding, n: Numbers, today: string, all: boolean) {
       ${now > 87 ? "" : label(100, "end", eur(n.goal), day(f.plan.kickoff))}
     </div>
     <div class="under num">${f.plan.pays.map((p) => `<p style="flex:${p.amount} 1 0">${esc(p.name)} <span>${eur(p.amount)}</span></p>`).join("")}</div>
-    <p class="keys num"><span><i class="green"></i>Supporters ${eur(n.supporters)}</span><span><i class="yellow"></i>Sponsors ${eur(n.sponsors)}</span>${n.corrections ? `<span><i class="grey"></i>Costs and corrections ${eur(n.corrections, true)}</span>` : ""}${n.daysLeft > 0 ? `<span><i style="background:repeating-linear-gradient(115deg, #a39d8f 0 1.5px, transparent 1.5px 4.5px)"></i>Still coming before ${day(f.plan.kickoff)} if nothing changes ${eur(Math.max(0, n.onKickoff - n.bank))}</span>` : ""}</p>
+    <p class="keys num"><span><i class="green"></i>Supporters ${eur(n.supporters)}</span><span><i class="yellow"></i>Sponsors ${eur(n.sponsors)}</span>${n.corrections ? `<span><i class="grey"></i>Costs and corrections ${eur(n.corrections, true)}</span>` : ""}${n.otherCosts ? `<span><i class="grey"></i>Spent on other things ${eur(-n.otherCosts, true)}</span>` : ""}${n.daysLeft > 0 ? `<span><i style="background:repeating-linear-gradient(115deg, #a39d8f 0 1.5px, transparent 1.5px 4.5px)"></i>Still coming before ${day(f.plan.kickoff)} if nothing changes ${eur(Math.max(0, n.onKickoff - n.saved))}</span>` : ""}</p>
     <div class="bar">
       <h3 class="mid">Every euro${dot}</h3>
-      <p><button type="button" class="btn-line" data-do="money">Money in</button><button type="button" class="btn-line" data-do="correct">Correct the bank amount</button></p>
+      <p><a class="btn-line" href="#finances">What went out</a><button type="button" class="btn-line" data-do="money">Money in</button><button type="button" class="btn-line" data-do="correct">Correct the bank amount</button></p>
     </div>
     ${lines.length
       ? `<table class="euros num"><thead><tr><th>When</th><th>From</th><th>How</th><th>Amount</th></tr></thead><tbody>${(all ? lines : lines.slice(0, most)).map((l) => euroLine(l, today)).join("")}</tbody></table>
@@ -236,7 +241,7 @@ export function last(f: Funding, n: Numbers, today: string, pictures: { kit: str
   const opened = isRegistered(f);
   const waits = (i: number) => `<span>After the ${lower(f.opening[i - 1]?.name ?? "step before")}</span>`;
   const door = f.contacts.find((c) => c.id === "door");
-  const enough = n.beforeHalf ? n.bank >= n.half : n.onHalf >= n.half;
+  const enough = n.beforeHalf ? n.saved >= n.half : n.onHalf >= n.half;
   const substitute = n.beforeHalf
     ? enough ? `Not needed: there's more than ${eur(n.half)} in the bank.` : `Comes on if there's less than ${eur(n.half)} on ${day(f.plan.half)}.`
     : enough ? "Stays on the bench."

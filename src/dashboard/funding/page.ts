@@ -8,8 +8,10 @@ import {
   stopGift, stopped, sum, today,
   type Contact, type Funding, type Gift, type Numbers, type Route, type Step,
 } from "./numbers";
+import { entries, firstMonth, monthOf, spreadsheet } from "./ledger";
 import { chip, esc, moreChip, newChip, pitch, stageAt, zoneNames, type Shirt } from "./pitch";
 import * as sections from "./sections";
+import * as statement from "./statement";
 import { openStore, type Store } from "./store";
 
 const UNSAVED = "samba-funding-unsaved";
@@ -30,6 +32,9 @@ let modal: { card: Card; answers: Answers } | null = null;
 let scored: string | null = null;
 let showAll = false;
 let showAllEuros = false;
+/** The Finances tab: which month, and what the list shows. */
+const onFinances = () => location.hash === "#finances";
+const view: statement.View = { month: monthOf(now), filter: { side: "", category: "", search: "" }, open: {}, people: null };
 
 const newId = () => crypto.randomUUID().slice(0, 8);
 const contactOf = (id: string) => data.contacts.find((c) => c.id === id);
@@ -132,11 +137,20 @@ async function start() {
 // that moment comes back.
 addEventListener("pagehide", () => sessionStorage.setItem(OPEN, JSON.stringify({ side, modal })));
 function reopen(kept: { side?: typeof side; modal?: typeof modal }) {
-  const exists = ({ card }: { card: Card }) => !("id" in card) || [...data.contacts, ...data.gifts, ...data.opening].some((x) => x.id === card.id);
+  const exists = ({ card }: { card: Card }) => !("id" in card) || card.id === null || [...data.contacts, ...data.gifts, ...data.opening, ...(data.expenses ?? [])].some((x) => x.id === card.id);
   if (kept.side && exists(kept.side)) side = kept.side;
   if (kept.modal && exists(kept.modal)) modal = kept.modal;
   if (side || modal) render();
 }
+
+addEventListener("hashchange", (e) => {
+  if (!data) return;
+  const tab = (url: string) => new URL(url).hash === "#finances";
+  if (tab(e.oldURL) === tab(e.newURL)) return; // only further down the same tab
+  render(false);
+  if (onFinances() || location.hash === "#funding") scrollTo(0, 0);
+  else document.querySelector(location.hash || "#funding")?.scrollIntoView();
+});
 
 /** Back in this window: the day can have changed, or something in another window. */
 async function lookAgain() {
@@ -148,6 +162,7 @@ async function lookAgain() {
     reopen(open);
   }
   if (today() !== now) {
+    if (view.month === monthOf(now)) view.month = monthOf(today());
     now = today();
     render();
   }
@@ -206,15 +221,33 @@ function shirts(n: Numbers): Shirt[] {
   return list;
 }
 
-function render() {
+function render(walk = true) {
+  const finances = onFinances();
+  part("tabs").innerHTML = sections.tabs(data, now, new Date().getHours(), undoList.at(-1)?.what ?? null, finances);
+  part("play").hidden = finances;
+  part("money").hidden = !finances;
+  if (finances) renderMoney();
+  else renderFunding(walk);
+  renderDialog();
+}
+
+/** The Finances tab. */
+function renderMoney() {
+  const list = entries(data, now);
+  part("score").innerHTML = statement.score(list, now, view);
+  keepFocus(part("chart"), statement.chart(list, now, view));
+  part("sides").innerHTML = statement.sides(data, list, view);
+  keepFocus(part("all"), statement.allTransactions(list, now, view));
+}
+
+function renderFunding(walk: boolean) {
   const n = numbers(data, now);
-  part("top").innerHTML = sections.top(data, n, now, new Date().getHours(), scored, undoList.at(-1)?.what ?? null);
+  part("top").innerHTML = sections.top(data, n, scored);
   part("bank").innerHTML = sections.bank(data, n, now, showAllEuros);
   part("twelfth-man").innerHTML = sections.twelfthMan(data, n, now);
   part("stats").innerHTML = sections.stats(n);
   part("last").innerHTML = sections.last(data, n, now, { kit: root.dataset.kit!, boots: root.dataset.boots! });
-  renderPlay(n);
-  renderDialog();
+  renderPlay(n, walk);
 }
 
 /** Everyone who said no, the latest first. */
@@ -244,7 +277,7 @@ function renderPlay(n = numbers(data, now), walk = true) {
   const selected = side?.card.kind === "contact" ? side.card.id : side?.card.kind === "network" ? "network" : null;
   drawBench(all.filter((s) => s.stage === 0), selected);
   // The pitch gets what the headline and the bench leave of the first screen.
-  const above = field.getBoundingClientRect().top - part("top").getBoundingClientRect().top;
+  const above = field.getBoundingClientRect().top - part("tabs").getBoundingClientRect().top;
   const height = Math.round(Math.min(700, Math.max(360, innerHeight - above - part("bench").offsetHeight - 40)));
   field.style.height = `${height}px`;
   const drawn = pitch(all.filter((s) => s.stage > 0), selected, field.clientWidth, height);
@@ -286,6 +319,7 @@ function renderDialog() {
   const html =
     card.kind === "gift" ? cards.giftCard(data, giftOf(card.id)!, answers, now)
     : card.kind === "money" ? cards.moneyCard(data, card, answers, now)
+    : card.kind === "expense" ? cards.expenseCard(card.id === null, answers, now)
     : card.kind === "bank" ? cards.bankCard(numbers(data, now), answers)
     : card.kind === "step" ? cards.stepCard(data, data.opening.find((s) => s.id === card.id)!, answers, now)
     : "";
@@ -358,6 +392,11 @@ function openMoney(route: Route | null, monthly: boolean) {
   openDialog(card, cards.moneyAnswers(card, now, data));
 }
 
+function openExpense(id: string | null) {
+  const e = (data.expenses ?? []).find((x) => x.id === id) ?? null;
+  openDialog({ kind: "expense", id: e && e.id }, cards.expenseAnswers(e, now));
+}
+
 function openStep(id: string) {
   const s = data.opening.find((x) => x.id === id);
   if (s) openDialog({ kind: "step", id }, cards.stepAnswers(s));
@@ -379,6 +418,10 @@ const refresh = (form: Element) => (dialog.contains(form) ? renderDialog() : ren
 
 root.addEventListener("input", (e) => {
   const input = e.target as HTMLInputElement;
+  if (input.dataset.filter) {
+    view.filter[input.dataset.filter as "category" | "search"] = input.value;
+    return void (part("found").innerHTML = statement.found(entries(data, now), now, view));
+  }
   const form = input.closest("form");
   if (!form) return;
   const open = cardOf(form);
@@ -397,6 +440,10 @@ root.addEventListener("input", (e) => {
       if (before.next === c.next || own) a.next = own ? c.next : "";
       a.due = own ? (c.due ?? "") : a.turn === "them" ? addDays(now, 7) : "";
     }
+  } else if (open.card.kind === "expense" && input.name === "category") {
+    // The same as last time is usually right: the coach, the bank.
+    const last = (data.expenses ?? []).filter((x) => x.category === a.category).sort((x, y) => y.date.localeCompare(x.date))[0];
+    if (open.card.id === null && last && !a.name.trim() && !a.amount.trim()) Object.assign(a, { name: last.name, amount: String(last.amount).replace(".", ",") });
   } else if (open.card.kind === "step" && input.name === "turn") {
     a.due = a.turn === "them" ? addDays(now, 7) : "";
   } else if (open.card.kind === "money" && input.name === "kind") {
@@ -438,6 +485,7 @@ root.addEventListener("submit", (e) => {
   if (card.kind === "gift") saveGift(form, card.id, a);
   if (card.kind === "money") addMoney(form, card, a);
   if (card.kind === "bank") correct(form, a);
+  if (card.kind === "expense") saveExpense(form, card.id, a);
   if (card.kind === "step") {
     modal = null;
     change("the step", (f) => {
@@ -542,10 +590,24 @@ function addMoney(form: Element, card: Extract<Card, { kind: "money" }>, a: Answ
   // Already on the pitch under that name? Then it belongs to that shirt.
   const same = data.contacts.find((c) => c.route === route && c.name.toLowerCase() === name.toLowerCase());
   const contact = route === "parents" ? a.contact || null : (same?.id ?? null);
+  const day = paidOn(a);
+  if (day && day <= now) view.month = monthOf(day);
   modal = null;
   change(name || "a donor", (f) => {
     f.gifts.push({ id: newId(), name, route, contact, kind: monthly ? "monthly" : (a.kind as Gift["kind"]), amount, yes: now, from: paidOn(a), until: null });
   }, card.monthly ? name || "Someone said yes" : null);
+}
+
+function saveExpense(form: Element, id: string | null, a: Answers) {
+  const amount = parseAmount(a.amount);
+  if (!a.category) return wrong(form, "Choose what it was for.", "category");
+  if (!amount) return wrong(form, AMOUNT, "amount");
+  if (!a.date || a.date > now) return wrong(form, a.date ? "That day is still to come. Add it once it's paid." : "Fill in the day.", "date");
+  const expense = { id: id ?? newId(), date: a.date, name: a.name.trim(), category: a.category, amount };
+  modal = null;
+  view.month = monthOf(a.date);
+  view.open[view.month] = true;
+  change(expense.name || expense.category, (f) => void (f.expenses = [...(f.expenses ?? []).filter((x) => x.id !== expense.id), expense]));
 }
 
 function correct(form: Element, a: Answers) {
@@ -605,6 +667,18 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   "all-euros": () => { showAllEuros = !showAllEuros; render(); },
   money: () => openMoney(null, false),
   donor: () => openMoney(side?.card.kind === "network" ? "network" : null, true),
+  expense: () => openExpense(null),
+  "remove-expense": () => {
+    if (modal?.card.kind !== "expense") return;
+    const { id } = modal.card;
+    modal = null;
+    change("the payment, removed", (f) => void (f.expenses = f.expenses!.filter((x) => x.id !== id)));
+  },
+  download: () => {
+    const url = URL.createObjectURL(new Blob([spreadsheet(entries(data, now))], { type: "text/csv;charset=utf-8" }));
+    Object.assign(document.createElement("a"), { href: url, download: `samba-street-finances-${now}.csv` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
   correct: () => openDialog({ kind: "bank" }, { amount: "" }),
   close: (el) => {
     if (dialog.contains(el)) return dialog.close();
@@ -657,6 +731,14 @@ function withGift(what: string, edit: (g: Gift, f: Funding) => void) {
   change(`${name}, ${what}`, (f) => edit(f.gifts.find((g) => g.id === id)!, f));
 }
 
+/** The names behind "38 monthly donors", clicked in the month above: they're in the full list. */
+function showPeople(key: string) {
+  Object.assign(view.filter, { side: "", category: "", search: "" });
+  view.people = key;
+  view.open[key] = true;
+  setTimeout(() => part("found").querySelector(`[data-people="${key}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+}
+
 let dragged = false;
 root.addEventListener("click", (e) => {
   if (dragged) return;
@@ -664,6 +746,21 @@ root.addEventListener("click", (e) => {
   if (target === dialog) return dialog.close(); // next to the card
   const el = target.closest<HTMLElement>("button");
   if (!el) return;
+  const { month, side: money, fold, people, expense } = el.dataset;
+  if (month || fold || people || money != null && el.closest(".filter")) {
+    if (month) view.month = month < firstMonth(entries(data, now), now) ? view.month : month;
+    if (fold) view.open[fold] = el.getAttribute("aria-expanded") !== "true";
+    if (people) {
+      view.people = view.people === people ? null : people;
+      if (!el.closest("#found")) showPeople(people);
+    }
+    if (money != null) view.filter.side = money as "" | "in" | "out";
+    const again = [...el.attributes].find((x) => /^data-(month|fold|people|side)$/.test(x.name))!;
+    const where = el.closest("[id]")!.id;
+    renderMoney();
+    return part(where).querySelector<HTMLElement>(`[${again.name}="${again.value}"]`)?.focus({ preventScroll: true });
+  }
+  if (expense) return openExpense(expense);
   const { do: action, shirt, open, kind, gift, in: paidIn, correction, undone, gear, pick, date } = el.dataset;
   if (action) return actions[action](el);
   if (pick) {

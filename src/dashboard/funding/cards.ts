@@ -3,8 +3,9 @@
 import {
   ROUTES, STAGES, addDays, captain, currentStep, dayName, days, eur, formatDate, friday, isDonor, isLocked, parseAmount, parseJoined,
   stopped,
-  type Contact, type Funding, type Gift, type Numbers, type Route, type Step,
+  type Contact, type Expense, type Funding, type Gift, type Numbers, type Route, type Step,
 } from "./numbers";
+import { COSTS } from "./ledger";
 import { esc } from "./pitch";
 
 /** The answers on an open card, by the name of the field. */
@@ -19,6 +20,7 @@ export type Card =
   | { kind: "gift"; id: string }
   | { kind: "money"; route: Route | null; monthly: boolean }
   | { kind: "bank" }
+  | { kind: "expense"; id: string | null }
   | { kind: "step"; id: string };
 
 type Option = [value: string, label: string];
@@ -253,6 +255,21 @@ export function bankCard(n: Numbers, a: Answers) {
     <p class="hint" data-gap>${gap ? `That's ${eur(Math.abs(gap), true)} ${gap < 0 ? "less" : "more"}. The difference becomes its own line: costs and corrections.` : gap === 0 ? "That's the same. Nothing to correct." : "For example because of payment costs. The difference becomes its own line."}</p>
     <p class="wrong" role="alert" hidden></p>
     <button class="btn">Correct it</button>${links(closeLink)}</form>`;
+}
+
+export const expenseAnswers = (e: Expense | null, today: string): Answers => ({
+  amount: e ? String(e.amount).replace(".", ",") : "", category: e?.category ?? "", name: e?.name ?? "", date: e?.date ?? today,
+});
+
+export function expenseCard(isNew: boolean, a: Answers, today: string) {
+  return `<form class="card" data-form="expense" novalidate>
+    <div class="head"><p class="label">From the bank</p><h2>Money out</h2></div>
+    ${choice("category", "What was it for?", COSTS.map((c): Option => [c, c]), a.category)}
+    ${field("name", "What exactly?", a.name, 'placeholder="Bread and fruit"')}
+    ${euros("amount", "How much, in euros?", a.amount)}
+    ${when("date", "On which day?", a.date, [["Today", today], ["Yesterday", addDays(today, -1)]], today)}
+    <p class="wrong" role="alert" hidden></p>
+    <button class="btn">${isNew ? "Add" : "Save"}</button>${links(!isNew && link("remove-expense", "Remove"), closeLink)}</form>`;
 }
 
 export const stepAnswers = (s: Step): Answers => ({ turn: s.turn ?? "us", next: s.next, due: s.due ?? "" });

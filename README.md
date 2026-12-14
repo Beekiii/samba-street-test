@@ -75,7 +75,7 @@ The amounts to choose from, the price of a board and the words on the free board
 
 The "raised" counter and the season squares come from two files, read when the site is built:
 
-- `data/finances.csv`: columns `date,type,amount,category,description`, like the private dashboard. The site only shows the total raised and the number of donations (rows with type `in`). Spending isn't shown, so leave it out. This file is public on GitHub: never write donors' names in it.
+- `data/finances.csv`: columns `date,type,amount,category,description`, with the categories from `src/dashboard/config.ts`. It's separate from the private dashboard. The site only shows the total raised and the number of donations (rows with type `in`). Spending isn't shown, so leave it out. This file is public on GitHub: never write donors' names in it.
 - `data/sessions.csv`: columns `date,players,minutes,drills`, one row per training session. Each session fills a square. Write the number of players, never names.
 
 A mistake in either file (for example a date the site can't read) stops the build, so wrong numbers never go online; the old version stays up until it's fixed. The private dashboard still reads the Google Sheet. Add new donations to `data/finances.csv` to count them on the site.
@@ -209,41 +209,16 @@ Videos in a post are a later step: they will most likely be embedded from YouTub
 - The empty `.gitkeep` files in `src/content/journal/` and `src/assets/journal/` keep those folders on GitHub while they're empty. Don't delete them: without the photo folder, Pages CMS can't upload photos.
 - If you delete the last post locally, run `npx astro build --force` once to clear Astro's cache. GitHub always builds from scratch.
 
-## Finance dashboard (private)
+## The dashboard (private)
 
-A dashboard of all money in and out lives at **http://localhost:4321/dashboard** while `npm run dev` is running. It is **not** part of `npm run build`, so it never goes online by accident.
-
-- **Add a transaction:** add a row to the Google Sheet [Dashboard](https://docs.google.com/spreadsheets/d/1jW_o8oaL0nrQw0lfJrCPp-zSpwBL1B76VVl7PGaWoM4/edit) and refresh the dashboard.
-- **Columns:** `date`, `type` (`in` or `out`), `amount`, `category`, `description`.
-- **Categories:** money in is `Individual donation` or `Fundraising event`. Money out is `Training` or `Gear`. Change them in `src/dashboard/config.ts`.
-- Rows with mistakes are listed at the top of the dashboard and left out of the totals until fixed.
-
-### One-time setup: let the dashboard read the sheet
-
-The sheet stays private. The dashboard logs in with a Google "service account", a robot account that you give read-only access to this one sheet.
-
-1. Go to https://console.cloud.google.com and create a project (e.g. "Samba Street").
-2. In that project, open **APIs & Services → Library**, search for **Google Sheets API** and click **Enable**.
-3. Open **IAM & Admin → Service Accounts → Create service account**. Name it e.g. "finance-dashboard" and skip the optional role steps.
-4. Click the new service account, open the **Keys** tab, choose **Add key → Create new key → JSON**. A file downloads.
-5. Rename that file to `google-service-account.json` and put it in this project folder, next to `package.json`. **Never share this file or put it online.** It is already in `.gitignore`.
-6. Copy the service account's email (ends in `.iam.gserviceaccount.com`). In the Google Sheet, click **Share**, paste it and give it **Viewer** access. Untick "Notify people".
-7. Refresh the dashboard.
-
-If step 4 says key creation is blocked, your Google Workspace has a security policy that blocks service account keys. Either create the Cloud project with a personal Gmail account instead (sharing the sheet with the service account still works), or ask your Workspace admin to allow keys.
-
-To go back to a local CSV file, set `SHEET_ID = ""` in `src/dashboard/config.ts`. The dashboard then reads `data/finances.csv`.
-
-Later, donors will be able to log in and see this page. That needs a host with login protection; the switch is in `astro.config.mjs`.
-
-## Funding dashboard (private)
-
-Who to ask next, whose turn it is and what's in the bank: a pitch with a shirt for every person, club and business. It's on **https://sambastreet.charity/dashboard/funding/**, behind a Google login that only works for you. Nothing on the website links to it, and search engines skip it.
+Two tabs. **Funding:** who to ask next, whose turn it is and what's in the bank, on a pitch with a shirt for every person, club and business. **Finances:** what came in and went out per month, and every transaction. It's on **https://sambastreet.charity/dashboard/funding/**, behind a Google login that only works for you. Nothing on the website links to it, and search engines skip it.
 
 - **Open it:** click the Samba Street icon in the Dock, or go to the address. You only sign in the first time on each laptop.
 - **Update it:** everything goes by clicking. Drag a shirt or click it and fill in the yellow card. Your change is saved with "Play on", or when you click another shirt. "Close" or Escape cancels it. "New signing" on the bench adds someone.
 - **Monthly donors** only count from their first payment, which you tick once under "The twelfth man." After that, their gift is added every month by itself.
-- **The bank shows something else?** Click "Correct the bank amount" and type what the bank says. The difference, for example payment costs, becomes its own line.
+- **Money in** shows up under Finances by itself, as soon as it's ticked on the Funding tab. **Money out** is filled in on the Finances tab. Click a line to change or remove it.
+- **Download as a spreadsheet** (Finances) gives every transaction, with each donor on their own line, for the bookkeeping. It opens in Excel, Numbers and Google Sheets.
+- **The bank shows something else?** On the Funding tab, click "Correct the bank amount" and type what the bank says. The difference, for example payment costs, becomes its own line.
 - **Your data** isn't in this repo and not on the website. It's in a private database at Google ([Firebase](https://console.firebase.google.com/project/samba-street-charity/firestore), project `samba-street-charity`, free, in the Netherlands). Before the first change of each day, a copy of how it was is kept there under `backups`.
 - **Put a copy back:** in the Firebase console, open `backups` and the right day, and copy the text in `json` to `json` in `funding/now`. Then reload the dashboard.
 - **Let someone else in:** in the Firebase console, add their Google address to the list in `settings/access`. Take it off again to keep them out. They see and can change everything.
