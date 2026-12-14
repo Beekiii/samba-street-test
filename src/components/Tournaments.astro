@@ -291,11 +291,11 @@ const shirt = "M15 4 L4.5 9.5 L8 20 L13 18.2 L13 44 L35 44 L35 18.2 L40 20 L43.5
   }
   .shirts {
     display: grid;
-    grid-template-columns: repeat(8, 1fr);
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 14px;
     margin-top: 24px;
     text-align: center;
-    font-size: 0.875rem;
+    font-size: clamp(0.65rem, 1.15vw, 0.875rem);
   }
   .shirts svg {
     display: block;
@@ -340,9 +340,12 @@ const shirt = "M15 4 L4.5 9.5 L8 20 L13 18.2 L13 44 L35 44 L35 18.2 L40 20 L43.5
       margin-top: 20px;
       font-size: 4.2rem;
     }
+    /* Equal shirts, with names small enough for the longest one. */
     .shirts {
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px 10px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px 6px;
+      font-size: clamp(0.59rem, 2.9vw, 0.875rem);
+      line-height: 1.3;
     }
   }
 </style>

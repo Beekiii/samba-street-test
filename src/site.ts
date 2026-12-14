@@ -142,10 +142,10 @@ export const TOURNAMENTS: { date: string; confirmed: boolean }[] = [
 export const SCHOOL_PLACES = 8;
 export const SCHOOLS: { name: string; shirt?: string; collar?: string }[] = [
   { name: "Nkazimlo", shirt: "#f5c400", collar: "#004b3b" },
-  { name: "" },
-  { name: "" },
-  { name: "" },
-  { name: "" },
-  { name: "" },
-  { name: "" },
+  { name: "Kuyasa", shirt: "#00553f", collar: "#f5c400" },
+  { name: "Luleka", shirt: "#62b1dc", collar: "#ffffff" },
+  { name: "Masiphumelele", shirt: "#c63a2f", collar: "#ffffff" },
+  { name: "Nomsa Mapongwana", shirt: "#16944f", collar: "#ffd633" },
+  { name: "Sivuyiseni", shirt: "#1f3763", collar: "#ffffff" },
+  { name: "Impendulo", shirt: "#6f4327", collar: "#ffd633" },
 ];
