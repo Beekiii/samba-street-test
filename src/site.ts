@@ -53,11 +53,11 @@ export const STAND = {
 // What has to be there on the first day of training, in euros.
 // Leave an amount at null until it's known: the site shows €XX.
 export const START_BUDGET: { item: string; amount: number | null }[] = [
-  { item: "Football boots", amount: 400 },
-  { item: "Balls", amount: 250 },
-  { item: "Cones, ladders and bibs", amount: 200 },
-  { item: "Two small goals", amount: 200 },
-  { item: "Shirts", amount: 450 },
+  { item: "Football boots", amount: 1250 },
+  { item: "Match shirts", amount: 1000 },
+  { item: "Tracksuits", amount: 1900 },
+  { item: "Two small goals", amount: 300 },
+  { item: "Balls, cones, ladders and bibs", amount: 550 },
 ];
 
 // ---------- The monthly budget ----------
