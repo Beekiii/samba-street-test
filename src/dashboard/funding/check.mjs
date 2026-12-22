@@ -15,6 +15,13 @@ export function problem(data) {
   for (const c of data.contacts) {
     if (!c.id || !["out", 0, 1, 2, 3, 4].includes(c.stage)) return `${c.name || "a shirt"} has no place on the pitch`;
     if (!isDate(c.due) || !isDate(c.since)) return `${c.name || "a shirt"} has a wrong date`;
+    if (c.people != null && !Array.isArray(c.people)) return `the people of ${c.name || "a shirt"} are damaged`;
+    if (c.log != null && (!Array.isArray(c.log) || c.log.some((t) => !t.date || !isDate(t.date) || !["call", "email", "meeting", "note"].includes(t.kind)))) {
+      return `the build-up of ${c.name || "a shirt"} is damaged`;
+    }
+  }
+  for (const t of data.templates ?? []) {
+    if (!t.id || typeof t.body !== "string") return `the email template ${t.name || ""} is incomplete`;
   }
   for (const g of data.gifts) {
     if (!g.id || !(g.amount > 0)) return `the gift of ${g.name || "someone"} has no amount`;

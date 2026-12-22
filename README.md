@@ -211,12 +211,16 @@ Videos in a post are a later step: they will most likely be embedded from YouTub
 
 ## The dashboard (private)
 
-Two tabs. **Funding:** who to ask next, whose turn it is and what's in the bank, on a pitch with a shirt for every person, club and business. **Finances:** what came in and went out per month, and every transaction. It's on **https://sambastreet.charity/dashboard/funding/**, behind a Google login that only works for you. Nothing on the website links to it, and search engines skip it.
+Three tabs. **Funding:** who to ask next, whose turn it is and what's in the bank, on a pitch with a shirt for every person, club and business. **Finances:** what came in and went out per month, and every transaction. **Sponsors:** calling and emailing clubs and businesses, one at a time. It's on **https://sambastreet.charity/dashboard/funding/**, behind a Google login that only works for you. Nothing on the website links to it, and search engines skip it.
 
 - **Open it:** click the Samba Street icon in the Dock, or go to the address. You only sign in the first time on each laptop.
 - **Update it:** everything goes by clicking. Drag a shirt or click it and fill in the yellow card. Your change is saved with "Play on", or when you click another shirt. "Close" or Escape cancels it. "New signing" on the bench adds someone.
 - **Monthly donors** only count from their first payment, which you tick once under "The twelfth man." After that, their gift is added every month by itself.
 - **Money in** shows up under Finances by itself, as soon as it's ticked on the Funding tab. **Money out** is filled in on the Finances tab. Click a line to change or remove it.
+- **Sponsors** has the same clubs and businesses as the pitch: a call you log there moves their shirt. At the top is **today's line-up**, everyone who's late or due today. Call, click how it went, and "Save, next one" brings up the next. "They said yes" opens their shirt on the pitch, to fill in what they give. Below it is everyone, grouped by when, with a timeline of the last four weeks, and what works.
+- **Who to talk to** (people, phone, email), the place and **the club a business already sponsors** go on their card: click a name. Whoever sponsors a club comes first when you click "Line up the next 5".
+- **Paste a list:** copy the rows in a spreadsheet and paste them. With a first row of column names (Name, Club, Contact person, Email, Phone, Place, Website) the order doesn't matter. Names that are already there are skipped.
+- **Email templates:** {person} becomes their first name, {name} the business or club, {club} the club they sponsor. "Open in your email" opens it in your own email program. Click "It's sent" afterwards, and the ball is theirs for a week.
 - **Download as a spreadsheet** (Finances) gives every transaction, with each donor on their own line, for the bookkeeping. It opens in Excel, Numbers and Google Sheets.
 - **The bank shows something else?** On the Funding tab, click "Correct the bank amount" and type what the bank says. The difference, for example payment costs, becomes its own line.
 - **Your data** isn't in this repo and not on the website. It's in a private database at Google ([Firebase](https://console.firebase.google.com/project/samba-street-charity/firestore), project `samba-street-charity`, free, in the Netherlands). Before the first change of each day, a copy of how it was is kept there under `backups`.
@@ -227,6 +231,7 @@ Two tabs. **Funding:** who to ask next, whose turn it is and what's in the bank,
 ### Changing the code
 
 - `npm run dev` shows a **test version** with a file instead of the real data. Put a `funding.json` in a folder and start with `FUNDING_DIR=<that folder> npm run dev`.
+- The Sponsors tab is `crm.ts` (what you see) and `leads.ts` (the logic). Check it with `node --test src/dashboard/funding/leads.test.ts`.
 - **Who gets in** is decided by `src/dashboard/funding/firestore.rules`, checked by Google itself. A change only counts after `npx firebase-tools deploy --only firestore:rules --project samba-street-charity --config src/dashboard/funding/firebase.json`.
 
 ## Online

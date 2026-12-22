@@ -1,0 +1,141 @@
+// Checks the logic of the Sponsors tab, with made-up names.
+// Run: node --test src/dashboard/funding/leads.test.ts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { answered, fill, groupOf, lineUp, lineup, logTouch, mailto, nextUp, parseList, reached, stats, workday } from "./leads.ts";
+import type { Contact, Funding } from "./numbers.ts";
+
+const NOW = "2027-01-12"; // a Tuesday
+const contact = (c: Partial<Contact>): Contact => ({
+  id: c.name ?? "c", name: "Someone", route: "business", stage: 0, turn: null, next: "", due: null, since: null, ...c,
+});
+const funding = (contacts: Contact[], registered = true): Funding => ({
+  rev: 1, name: "Test",
+  plan: { donors: 10, gift: 10, pays: [{ name: "Coach", amount: 800 }], half: "2027-03-01", kickoff: "2027-04-06" },
+  opening: [{ id: "registration", name: "Registration", turn: "them", next: "Registers", done: registered ? "2026-12-15" : null }],
+  contacts, gifts: [], corrections: [],
+});
+
+test("the next working day skips the weekend", () => {
+  assert.equal(workday("2027-01-12"), "2027-01-13");
+  assert.equal(workday("2027-01-15"), "2027-01-18"); // Friday → Monday
+  assert.equal(workday("2027-01-16"), "2027-01-18"); // Saturday → Monday
+});
+
+test("groups: late, today, this week, theirs, and their ball rolling back", () => {
+  const g = (c: Partial<Contact>) => groupOf(contact(c), NOW);
+  assert.equal(g({ turn: "us", due: "2027-01-08", stage: 1 }), "late");
+  assert.equal(g({ turn: "us", due: NOW, stage: 1 }), "today");
+  assert.equal(g({ turn: "us", due: null, stage: 1 }), "today");
+  assert.equal(g({ turn: "us", due: "2027-01-15", stage: 1 }), "week");
+  assert.equal(g({ turn: "us", due: "2027-01-19", stage: 1 }), "later");
+  assert.equal(g({ turn: "them", due: "2027-01-19", stage: 1 }), "theirs");
+  assert.equal(g({ turn: "them", due: "2027-01-11", stage: 1 }), "late"); // rolled back yesterday
+  assert.equal(g({ stage: 0 }), "bench");
+  assert.equal(g({ stage: 4 }), "signed");
+  assert.equal(g({ stage: "out" }), "no");
+});
+
+test("the line-up: late first, skipped at the back, done today apart, businesses wait for the registration", () => {
+  const late = contact({ name: "Late", stage: 1, turn: "us", due: "2027-01-08" });
+  const today = contact({ name: "Today", stage: 1, turn: "us", due: NOW });
+  const skipped = contact({ name: "Skipped", stage: 1, turn: "us", due: "2027-01-05" });
+  const done = contact({ name: "Done", stage: 1, turn: "them", due: "2027-01-19", log: [{ date: NOW, kind: "email", text: "Sent" }] });
+  const club = contact({ name: "Club", route: "clubs", stage: 1, turn: "us", due: NOW });
+  const parents = contact({ name: "Parents", route: "parents", stage: 1, turn: "us", due: NOW });
+  const l = lineup(funding([late, today, skipped, done, club, parents]), NOW, ["Skipped"]);
+  assert.deepEqual(l.todo.map((c) => c.name), ["Late", "Today", "Club", "Skipped"]);
+  assert.deepEqual(l.done.map((c) => c.name), ["Done"]);
+  // Before the registration only the club plays.
+  assert.deepEqual(lineup(funding([late, club]), NOW).todo.map((c) => c.name), ["Late", "Club"]);
+  assert.deepEqual(lineup(funding([late, club], false), NOW).todo.map((c) => c.name), ["Club"]);
+});
+
+test("next up: whoever sponsors a club first", () => {
+  const f = funding([contact({ name: "B" }), contact({ name: "A" }), contact({ name: "C", club: "VV Example" }), contact({ name: "D", stage: 1 })]);
+  assert.deepEqual(nextUp(f, 2).map((c) => c.name), ["C", "A"]);
+});
+
+test("no answer: call again on the next working day, and off the bench", () => {
+  const c = contact({ stage: 0, turn: "us", next: "First call", due: NOW });
+  logTouch(c, { kind: "call", outcome: "none", note: "", next: "", due: "2027-01-13" }, NOW);
+  assert.equal(c.stage, 1);
+  assert.equal(c.turn, "us");
+  assert.equal(c.next, "Call again");
+  assert.equal(c.due, "2027-01-13");
+  assert.deepEqual(c.log, [{ date: NOW, kind: "call", text: "No answer", outcome: "none" }]);
+  assert.equal(c.history!.length, 1);
+});
+
+test("an email: their ball for a week; an offer never goes back; a no ends it", () => {
+  const c = contact({ stage: 3, turn: "us", next: "Send the offer", due: NOW });
+  logTouch(c, { kind: "email", outcome: "sent", note: "", next: "", due: "2027-01-19", template: "t1" }, NOW);
+  assert.equal(c.stage, 3);
+  assert.equal(c.turn, "them");
+  assert.equal(c.next, "Answers the email");
+  assert.equal(c.log![0].template, "t1");
+  logTouch(c, { kind: "call", outcome: "no", note: "No budget", next: "x", due: NOW }, NOW);
+  assert.equal(c.stage, "out");
+  assert.equal(c.turn, null);
+  assert.equal(c.next, "");
+  assert.equal(c.log![0].text, "No budget");
+});
+
+test("a yes is only logged: the goal is filled in on the pitch", () => {
+  const c = contact({ stage: 2, turn: "us", next: "Call", due: NOW });
+  logTouch(c, { kind: "call", outcome: "yes", note: "", next: "", due: "" }, NOW);
+  assert.equal(c.stage, 2);
+  assert.equal(c.turn, "us");
+  assert.equal(c.log!.length, 1);
+});
+
+test("into the line-up: a first call, or the step that was already there", () => {
+  const fresh = contact({});
+  lineUp(fresh, NOW);
+  assert.deepEqual([fresh.turn, fresh.next, fresh.due], ["us", "First call", NOW]);
+  const busy = contact({ stage: 2, turn: "us", next: "Send the plan", due: "2027-01-20" });
+  lineUp(busy, NOW);
+  assert.deepEqual([busy.next, busy.due], ["Send the plan", NOW]);
+});
+
+test("reached and answered", () => {
+  const c = contact({ stage: "out", history: [{ date: NOW, stage: 2, turn: "us", next: "" }] });
+  assert.equal(reached(c), 2);
+  assert.equal(answered(contact({ stage: 1, log: [{ date: NOW, kind: "call", text: "", outcome: "none" }] })), false);
+  assert.equal(answered(contact({ stage: 1, log: [{ date: NOW, kind: "call", text: "", outcome: "later" }] })), true);
+});
+
+test("templates are filled in, and the mail link is encoded", () => {
+  const c = contact({ name: "Bakery & Sons", club: "VV Example", people: [{ name: "Anna de Vries" }] });
+  assert.equal(fill("Hi {person}, {name} sponsors {club}.", c), "Hi Anna, Bakery & Sons sponsors VV Example.");
+  assert.equal(mailto("a@b.nl", "Hi & bye", "Line 1\nLine 2"), "mailto:a@b.nl?subject=Hi%20%26%20bye&body=Line%201%0ALine%202");
+});
+
+test("pasting a list: with a header row, without one, and the doubles are skipped", () => {
+  const withHeader = "Naam\tPlaats\tContactpersoon\tTelefoon\tClub\nBakery One\tAmstelveen\tAnna\t06 1\tVV Example\nBakery One\tX\nVV Other\tUithoorn";
+  const a = parseList(withHeader, []);
+  assert.equal(a.rows.length, 2);
+  assert.deepEqual(a.rows[0], { name: "Bakery One", route: "business", club: "VV Example", place: "Amstelveen", website: "", person: { name: "Anna", phone: "06 1" } });
+  assert.equal(a.rows[1].route, "clubs"); // VV … is a club
+  assert.equal(a.rows[1].person, null);
+  assert.deepEqual(a.skipped, ["Bakery One"]);
+
+  const plain = parseList("Garage Two;Business;SV Example;Rob;rob@x.nl;0297;Uithoorn;garage.nl\nGarage three", ["garage three"]);
+  assert.deepEqual(plain.rows, [{ name: "Garage Two", route: "business", club: "SV Example", place: "Uithoorn", website: "garage.nl", person: { name: "Rob", email: "rob@x.nl", phone: "0297" } }]);
+  assert.deepEqual(plain.skipped, ["Garage three"]);
+});
+
+test("what works", () => {
+  const f = funding([
+    contact({ name: "A", stage: 4, club: "VV", log: [{ date: "2027-01-11", kind: "email", text: "", template: "t" }] }),
+    contact({ name: "B", stage: 1, log: [{ date: "2027-01-12", kind: "call", text: "", outcome: "none" }, { date: "2027-01-11", kind: "email", text: "", template: "t" }] }),
+    contact({ name: "C", stage: 0 }),
+    contact({ name: "D", route: "clubs", stage: 2 }),
+  ]);
+  const s = stats(f, NOW, [{ id: "t", name: "Board", subject: "", body: "" }]);
+  assert.deepEqual(s.funnel.map((x) => x.count), [3, 2, 2, 1, 1]);
+  assert.deepEqual(s.emails, [{ name: "Board", sent: 2, answered: 1 }]);
+  assert.deepEqual(s.who[0], { name: "Businesses", asked: 2, signed: 1 });
+  assert.deepEqual(s.who[2], { name: "Already sponsor a club", asked: 1, signed: 1 });
+  assert.deepEqual([s.week[0].emails, s.week[1].calls, s.weekCalls, s.weekEmails], [2, 1, 1, 2]);
+});

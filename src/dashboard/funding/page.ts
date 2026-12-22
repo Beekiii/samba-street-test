@@ -3,14 +3,17 @@
 // and where the data is kept in store.ts.
 import * as cards from "./cards";
 import type { Answers, Card } from "./cards";
+import * as crm from "./crm";
+import * as leads from "./leads";
 import {
   ROUTES, STAGES, addDays, changeAmount, currentStep, eur, formatDate, isDonor, isLocked, numbers, parseAmount, parseJoined, resumeGift,
   stopGift, stopped, sum, today,
-  type Contact, type Funding, type Gift, type Numbers, type Route, type Step,
+  type Contact, type Funding, type Gift, type Numbers, type Outcome, type Route, type Step, type Template,
 } from "./numbers";
 import { entries, firstMonth, monthOf, spreadsheet } from "./ledger";
 import { chip, esc, moreChip, newChip, pitch, stageAt, zoneNames, type Shirt } from "./pitch";
 import * as sections from "./sections";
+import type { Tab } from "./sections";
 import * as statement from "./statement";
 import { openStore, type Store } from "./store";
 
@@ -32,9 +35,13 @@ let modal: { card: Card; answers: Answers } | null = null;
 let scored: string | null = null;
 let showAll = false;
 let showAllEuros = false;
+/** Which tab: #finances, #sponsors, or else the Funding tab. */
+const tabOf = (hash: string): Tab => (hash === "#finances" ? "finances" : hash === "#sponsors" ? "sponsors" : "funding");
 /** The Finances tab: which month, and what the list shows. */
-const onFinances = () => location.hash === "#finances";
 const view: statement.View = { month: monthOf(now), filter: { side: "", category: "", search: "" }, open: {}, people: null };
+/** The Sponsors tab: what the list shows, and who's in the middle of the line-up with their answers. */
+const crmView: crm.CrmView = { filter: "", club: "", search: "", open: {}, skipped: [], current: null };
+let how: { card: Card; answers: Answers } | null = null;
 
 const newId = () => crypto.randomUUID().slice(0, 8);
 const contactOf = (id: string) => data.contacts.find((c) => c.id === id);
@@ -84,7 +91,8 @@ async function save() {
       }
       if ("refused" in result) return tell(result.refused, true);
       data.rev = result.rev;
-      tell(null);
+      // Everything is one document in the database, and that can't be bigger than 1 MB.
+      tell(JSON.stringify(data).length > 800e3 ? "The data is close to the database's limit of 1 MB. Ask Claude to split it before it's full." : null);
     } while (saveAgain);
   } catch (e) {
     tell((e as Error).message, true);
@@ -145,10 +153,10 @@ function reopen(kept: { side?: typeof side; modal?: typeof modal }) {
 
 addEventListener("hashchange", (e) => {
   if (!data) return;
-  const tab = (url: string) => new URL(url).hash === "#finances";
+  const tab = (url: string) => tabOf(new URL(url).hash);
   if (tab(e.oldURL) === tab(e.newURL)) return; // only further down the same tab
   render(false);
-  if (onFinances() || location.hash === "#funding") scrollTo(0, 0);
+  if (tabOf(location.hash) !== "funding" || location.hash === "#funding") scrollTo(0, 0);
   else document.querySelector(location.hash || "#funding")?.scrollIntoView();
 });
 
@@ -222,13 +230,31 @@ function shirts(n: Numbers): Shirt[] {
 }
 
 function render(walk = true) {
-  const finances = onFinances();
-  part("tabs").innerHTML = sections.tabs(data, now, new Date().getHours(), undoList.at(-1)?.what ?? null, finances);
-  part("play").hidden = finances;
-  part("money").hidden = !finances;
-  if (finances) renderMoney();
+  const tab = tabOf(location.hash);
+  part("tabs").innerHTML = sections.tabs(data, now, new Date().getHours(), undoList.at(-1)?.what ?? null, tab);
+  part("play").hidden = tab !== "funding";
+  part("money").hidden = tab !== "finances";
+  part("crm").hidden = tab !== "sponsors";
+  if (tab === "finances") renderMoney();
+  else if (tab === "sponsors") renderCrm();
   else renderFunding(walk);
   renderDialog();
+}
+
+/** The Sponsors tab. */
+function renderCrm() {
+  const l = leads.lineup(data, now, crmView.skipped);
+  const s = leads.stats(data, now);
+  if (!l.todo.some((c) => c.id === crmView.current)) crmView.current = l.todo[0]?.id ?? null;
+  const c = crmView.current ? contactOf(crmView.current)! : null;
+  // Someone else in the middle: their answers start empty.
+  if (!c) how = null;
+  else if (how?.card.kind !== "outcome" || how.card.id !== c.id) how = { card: { kind: "outcome", id: c.id }, answers: crm.outcomeAnswers() };
+  part("crm-top").innerHTML = crm.top(data, l, s, numbers(data, now).sponsors);
+  part("lineup").innerHTML = crm.line(data, l, crmView.current, root.dataset.kit!);
+  part("focus").hidden = !c;
+  keepFocus(part("focus"), c ? crm.focus(data, c, how!.answers, l, now) : "");
+  keepFocus(part("everyone"), crm.list(data, now, crmView, s));
 }
 
 /** The Finances tab. */
@@ -316,8 +342,20 @@ function renderSide(n = numbers(data, now)) {
 function renderDialog() {
   if (!modal) return dialog.open ? dialog.close() : undefined;
   const { card, answers } = modal;
+  // Removed in another window in the meantime.
+  if ((card.kind === "sponsor" && card.id || card.kind === "outcome" || card.kind === "email") && !contactOf((card as { id: string }).id)) {
+    modal = null;
+    return dialog.open ? dialog.close() : undefined;
+  }
+  const lead = "id" in card && card.id ? contactOf(card.id) : undefined;
   const html =
-    card.kind === "gift" ? cards.giftCard(data, giftOf(card.id)!, answers, now)
+    card.kind === "sponsor" ? crm.sponsorCard(data, lead ?? null, answers, now)
+    : card.kind === "outcome" ? crm.outcomeCard(lead!, answers, now)
+    : card.kind === "email" ? crm.emailCard(data, lead!, answers)
+    : card.kind === "paste" ? crm.pasteCard(data, answers)
+    : card.kind === "templates" ? crm.templatesCard(data)
+    : card.kind === "template" ? crm.templateCard(answers, card.id === null)
+    : card.kind === "gift" ? cards.giftCard(data, giftOf(card.id)!, answers, now)
     : card.kind === "money" ? cards.moneyCard(data, card, answers, now)
     : card.kind === "expense" ? cards.expenseCard(card.id === null, answers, now)
     : card.kind === "bank" ? cards.bankCard(numbers(data, now), answers)
@@ -407,20 +445,25 @@ dialog.addEventListener("close", () => (modal = null));
 // ---------- Filling in a card ----------
 
 /** The open card a form belongs to. */
-const cardOf = (form: Element) => (dialog.contains(form) ? modal! : side!);
+const cardOf = (form: Element) => (dialog.contains(form) ? modal! : part("crm").contains(form) ? how! : side!);
 
 function readForm(form: HTMLFormElement, open: { answers: Answers }) {
   open.answers = { ...open.answers, ...(Object.fromEntries(new FormData(form)) as Answers) };
   form.querySelectorAll<HTMLInputElement>("input[type=checkbox]").forEach((e) => (open.answers[e.name] = e.checked ? "on" : ""));
 }
 
-const refresh = (form: Element) => (dialog.contains(form) ? renderDialog() : renderPlay());
+const refresh = (form: Element) => (dialog.contains(form) ? renderDialog() : part("crm").contains(form) ? renderCrm() : renderPlay());
 
 root.addEventListener("input", (e) => {
   const input = e.target as HTMLInputElement;
   if (input.dataset.filter) {
     view.filter[input.dataset.filter as "category" | "search"] = input.value;
     return void (part("found").innerHTML = statement.found(entries(data, now), now, view));
+  }
+  if (input.dataset.crm) {
+    if (input.dataset.crm === "club") crmView.club = input.value;
+    else crmView.search = input.value;
+    return void (part("crm-found").innerHTML = crm.found(data, now, crmView));
   }
   const form = input.closest("form");
   if (!form) return;
@@ -440,6 +483,15 @@ root.addEventListener("input", (e) => {
       if (before.next === c.next || own) a.next = own ? c.next : "";
       a.due = own ? (c.due ?? "") : a.turn === "them" ? addDays(now, 7) : "";
     }
+  } else if (open.card.kind === "outcome") {
+    if (input.name === "kind" && !leads.outcomesFor(a.kind as leads.Kind).includes(a.outcome as Outcome)) a.outcome = "";
+    if (input.name === "outcome") Object.assign(a, leads.outcomeDefaults(a.outcome as Outcome, now));
+  } else if (open.card.kind === "email" && (input.name === "template" || input.name === "to")) {
+    // Another email, or someone else: filled in again.
+    const c = contactOf(open.card.id)!;
+    const t = data.templates?.find((x) => x.id === a.template);
+    const person = c.people?.find((p) => p.email === a.to);
+    if (input.name === "template" || t) Object.assign(a, { subject: t ? leads.fill(t.subject, c, person) : "", body: t ? leads.fill(t.body, c, person) : "" });
   } else if (open.card.kind === "expense" && input.name === "category") {
     // The same as last time is usually right: the coach, the bank.
     const last = (data.expenses ?? []).filter((x) => x.category === a.category).sort((x, y) => y.date.localeCompare(x.date))[0];
@@ -455,6 +507,12 @@ root.addEventListener("input", (e) => {
   const typed = input.matches('textarea, input:not([type="radio"], [type="checkbox"])');
   const appeared = ["joined", "amount", "next"].includes(input.name) && !before[input.name]?.trim() !== !a[input.name]?.trim();
   if (!typed || appeared) return refresh(form);
+  const preview = form.querySelector("[data-preview]");
+  if (preview) {
+    const p = crm.pastePreview(data, a.rows);
+    preview.innerHTML = p.html;
+    form.querySelector("[data-count]")!.textContent = p.count ? `Put ${p.count} on the bench` : "Put them on the bench";
+  }
   const hint = form.querySelector("[data-joined]");
   if (hint) hint.textContent = cards.joinedHint(a.joined, data.plan.gift);
   form.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.date === a[b.dataset.pick!])));
@@ -486,6 +544,11 @@ root.addEventListener("submit", (e) => {
   if (card.kind === "money") addMoney(form, card, a);
   if (card.kind === "bank") correct(form, a);
   if (card.kind === "expense") saveExpense(form, card.id, a);
+  if (card.kind === "outcome") saveOutcome(form, card.id, a);
+  if (card.kind === "sponsor") saveSponsor(form, card.id, a);
+  if (card.kind === "email") sentEmail(card.id, a);
+  if (card.kind === "paste") pasteList(form, a);
+  if (card.kind === "template") saveTemplate(form, card.id, a);
   if (card.kind === "step") {
     modal = null;
     change("the step", (f) => {
@@ -619,6 +682,107 @@ function correct(form: Element, a: Answers) {
   change("the bank amount", (f) => void f.corrections.push({ id: newId(), date: now, amount }));
 }
 
+// ---------- The Sponsors tab ----------
+
+const openLead = (id: string) => contactOf(id) && openDialog({ kind: "sponsor", id }, crm.sponsorAnswers(contactOf(id)!));
+const openEmail = (id: string) => contactOf(id) && openDialog({ kind: "email", id }, crm.emailAnswers(data, contactOf(id)!));
+
+/** After a call or an email. A yes goes on to the pitch, to fill in what they give. */
+function saveOutcome(form: Element, id: string, a: Answers) {
+  if (!a.outcome) return wrong(form, "Choose what happened.", "outcome");
+  const c = contactOf(id)!;
+  const outcome = a.outcome as Outcome;
+  const inLineup = !dialog.contains(form);
+  if (inLineup) {
+    // On to the next one, also when this one is still due today.
+    crmView.skipped = [...crmView.skipped.filter((x) => x !== id), id];
+    crmView.current = null;
+    how = null;
+  } else modal = null;
+  change(`${c.name}, ${leads.OUTCOMES[outcome].label.replace("…", "").toLowerCase()}`, (f) => {
+    leads.logTouch(f.contacts.find((x) => x.id === id)!, { kind: a.kind as leads.Kind, outcome, note: a.note, next: a.next, due: a.due }, now);
+  });
+  if (outcome === "yes") {
+    location.hash = "#funding";
+    openContact(id, 4);
+    scrollTo(0, 0);
+  }
+}
+
+/** The details of a club or business. Without `close` the card stays open. */
+function saveSponsor(form: Element, id: string | null, a: Answers, close = true) {
+  const name = a.name.trim();
+  if (!name) return wrong(form, "Fill in a name.", "name");
+  const same = leads.sponsorsOf(data).find((c) => c.id !== id && c.name.trim().toLowerCase() === name.toLowerCase());
+  if (same) return wrong(form, `${same.name} is already on the list.`, "name");
+  const route = a.route as Route;
+  const details: Partial<Contact> = {
+    name, route, place: a.place.trim(), website: a.website.trim(), club: route === "business" ? a.club.trim() : "", notes: a.notes.trim(), people: crm.peopleOf(a),
+  };
+  if (close) modal = null;
+  change(name, (f) => {
+    let c = id ? f.contacts.find((x) => x.id === id) : undefined;
+    if (!c) {
+      c = { id: newId(), name, route, stage: 0, turn: null, next: "", due: null, since: now, notes: "", history: [] };
+      f.contacts.push(c);
+    }
+    Object.assign(c, details);
+    for (const k of ["place", "website", "club"] as const) if (!c[k]) delete c[k];
+    if (!c.people?.length) delete c.people;
+  });
+  if (!close && modal) modal.answers = crm.sponsorAnswers(contactOf(id!)!);
+}
+
+/** Something else from a sponsor's card: what was changed on it is saved first. */
+function keepSponsor(): string | null {
+  if (modal?.card.kind !== "sponsor" || !modal.card.id) return null;
+  const { id } = modal.card;
+  const fresh = crm.sponsorAnswers(contactOf(id)!);
+  const a = modal.answers;
+  const changed = Object.keys({ ...fresh, ...a }).some((k) => k !== "people" && (fresh[k] ?? "") !== (a[k] ?? ""));
+  if (changed && saveSponsor(dialog.querySelector("form")!, id, a, false) === false) return null;
+  return id;
+}
+
+function sentEmail(id: string, a: Answers) {
+  const c = contactOf(id)!;
+  const to = a.to.trim();
+  modal = null;
+  change(`${c.name}, email sent`, (f) => {
+    const x = f.contacts.find((y) => y.id === id)!;
+    // A new address goes on their card.
+    if (to && !x.people?.some((p) => p.email === to)) {
+      if (x.people?.length && !x.people[0].email) x.people[0].email = to;
+      else (x.people ??= []).push({ name: "", email: to });
+    }
+    leads.logTouch(x, { kind: "email", outcome: "sent", note: a.subject.trim() && `Sent: ${a.subject.trim()}`, next: "", due: addDays(now, 7), template: a.template || undefined }, now);
+  });
+}
+
+function pasteList(form: Element, a: Answers) {
+  const { rows } = leads.parseList(a.rows, leads.sponsorsOf(data).map((c) => c.name));
+  if (!rows.length) return wrong(form, "There's nothing new to add.", "rows");
+  modal = null;
+  crmView.open.bench = true;
+  change(`${rows.length} from a list`, (f) => void f.contacts.push(...rows.map((r) => leads.fromRow(r, newId(), now))));
+}
+
+function saveTemplate(form: Element, id: string | null, a: Answers) {
+  if (!a.name.trim()) return wrong(form, "Give it a name. Only you see it.", "name");
+  if (!a.body.trim()) return wrong(form, "Write the email.", "body");
+  const t: Template = { id: id ?? newId(), name: a.name.trim(), subject: a.subject.trim(), body: a.body.trim() };
+  modal = { card: { kind: "templates" }, answers: {} };
+  change(t.name, (f) => {
+    const list = f.templates ?? [];
+    f.templates = list.some((x) => x.id === t.id) ? list.map((x) => (x.id === t.id ? t : x)) : [...list, t];
+  });
+}
+
+function lineUpOne(id: string) {
+  const c = contactOf(id);
+  if (c) change(`${c.name}, in today's line-up`, (f) => leads.lineUp(f.contacts.find((x) => x.id === id)!, now));
+}
+
 // ---------- Steps ----------
 
 /** Ticks a step, or takes the tick back. The next one starts waiting from today. */
@@ -707,6 +871,76 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const c = f.contacts.find((x) => x.id === g.contact);
     if (c?.route === "network" && !f.gifts.some((x) => x.contact === c.id)) Object.assign(c, { stage: 3, turn: "us", next: "", since: now });
   }),
+  // The Sponsors tab
+  "new-sponsor": () => openDialog({ kind: "sponsor", id: null }, crm.sponsorAnswers(null)),
+  paste: () => openDialog({ kind: "paste" }, { rows: "" }),
+  templates: () => openDialog({ kind: "templates" }, {}),
+  "remove-template": () => {
+    if (modal?.card.kind !== "template" || !modal.card.id) return;
+    const { id } = modal.card;
+    modal = { card: { kind: "templates" }, answers: {} };
+    change("the template, removed", (f) => void (f.templates = (f.templates ?? []).filter((t) => t.id !== id)));
+  },
+  "person-add": () => {
+    if (modal?.card.kind !== "sponsor") return;
+    readForm(dialog.querySelector("form")!, modal);
+    const n = (Number(modal.answers.people) || 1) + 1;
+    modal.answers.people = String(n);
+    renderDialog();
+    dialog.querySelector<HTMLElement>(`[name="p${n - 1}name"]`)?.focus();
+  },
+  skip: () => {
+    const id = crmView.current;
+    if (!id) return;
+    crmView.skipped = [...crmView.skipped.filter((x) => x !== id), id];
+    crmView.current = null;
+    renderCrm();
+  },
+  email: (el) => openEmail(el.dataset.id!),
+  mail: () => {
+    if (modal?.card.kind !== "email") return;
+    const form = dialog.querySelector("form")!;
+    readForm(form, modal);
+    const { to, subject, body } = modal.answers;
+    if (!to.trim()) return void wrong(form, "Fill in their email address.", "to");
+    Object.assign(document.createElement("a"), { href: leads.mailto(to.trim(), subject, body) }).click();
+  },
+  "email-card": () => {
+    const id = keepSponsor();
+    if (id) openEmail(id);
+  },
+  log: () => {
+    const id = keepSponsor();
+    if (id) openDialog({ kind: "outcome", id }, crm.outcomeAnswers());
+  },
+  "line-up": () => {
+    const id = keepSponsor();
+    if (!id) return;
+    modal = null;
+    lineUpOne(id);
+  },
+  pitch: () => {
+    const id = keepSponsor();
+    if (!id) return;
+    modal = null;
+    dialog.close();
+    location.hash = "#funding";
+    openContact(id);
+    scrollTo(0, 0);
+  },
+  "line-up-more": () => {
+    const next = leads.nextUp(data, 5);
+    if (next.length) change(`${next.length} in today's line-up`, (f) => next.forEach((c) => leads.lineUp(f.contacts.find((x) => x.id === c.id)!, now)));
+  },
+  // From a shirt's card on the Funding tab to its people and calls.
+  lead: () => {
+    if (side?.card.kind !== "contact") return;
+    const { id } = side.card;
+    if (!finish()) return;
+    side = null;
+    location.hash = "#sponsors";
+    openLead(id);
+  },
   "step-done": () => {
     const { card } = modal!;
     if (card.kind !== "step") return;
@@ -761,6 +995,24 @@ root.addEventListener("click", (e) => {
     return part(where).querySelector<HTMLElement>(`[${again.name}="${again.value}"]`)?.focus({ preventScroll: true });
   }
   if (expense) return openExpense(expense);
+  const { lead, current, lineup, group, crmFilter, template } = el.dataset;
+  if (lead) return openLead(lead);
+  if (current) {
+    crmView.current = current;
+    return renderCrm();
+  }
+  if (lineup) return lineUpOne(lineup);
+  if (group || crmFilter != null) {
+    if (group) crmView.open[group as leads.Group] = el.getAttribute("aria-expanded") !== "true";
+    else crmView.filter = crmFilter as crm.CrmView["filter"];
+    part("crm-found").innerHTML = crm.found(data, now, crmView);
+    if (crmFilter != null) part("everyone").querySelectorAll<HTMLElement>("[data-crm-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.crmFilter === crmFilter)));
+    return part("everyone").querySelector<HTMLElement>(group ? `[data-group="${group}"]` : `[data-crm-filter="${crmFilter}"]`)?.focus({ preventScroll: true });
+  }
+  if (template) {
+    const t = data.templates?.find((x) => x.id === template) ?? null;
+    return openDialog({ kind: "template", id: t && t.id }, crm.templateAnswers(t));
+  }
   const { do: action, shirt, open, kind, gift, in: paidIn, correction, undone, gear, pick, date } = el.dataset;
   if (action) return actions[action](el);
   if (pick) {

@@ -56,7 +56,25 @@ export type Contact = {
   steps?: Step[];
   brings?: string;
   history?: { date: string; stage: Stage; turn: Turn; next: string }[];
+  // ---- Clubs and businesses, filled in on the Sponsors tab ----
+  /** Who to talk to there. */
+  people?: Person[];
+  place?: string;
+  website?: string;
+  /** The club this business already sponsors. */
+  club?: string;
+  /** Every call, email and meeting, the newest first. */
+  log?: Touch[];
 };
+
+export type Person = { name: string; role?: string; phone?: string; email?: string };
+
+/** What happened after a call, an email or a meeting. See OUTCOMES in leads.ts. */
+export type Outcome = "none" | "later" | "sent" | "info" | "meeting" | "offer" | "yes" | "no";
+export type Touch = { date: string; kind: "call" | "email" | "meeting" | "note"; text: string; outcome?: Outcome; template?: string };
+
+/** An email that's sent to many: {person}, {name} and {club} are filled in. */
+export type Template = { id: string; name: string; subject: string; body: string };
 
 /** Money: a monthly gift, a one-off gift or sponsor deal, or a collection at a club. */
 export type Gift = {
@@ -103,6 +121,8 @@ export type Funding = {
   corrections: { id: string; date: string; amount: number }[];
   /** Filled in on the Finances tab. Missing until the first one. */
   expenses?: Expense[];
+  /** The emails on the Sponsors tab. Missing until the first one. */
+  templates?: Template[];
 };
 
 // ---------- Dates and euros ----------

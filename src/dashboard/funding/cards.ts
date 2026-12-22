@@ -21,34 +21,41 @@ export type Card =
   | { kind: "money"; route: Route | null; monthly: boolean }
   | { kind: "bank" }
   | { kind: "expense"; id: string | null }
-  | { kind: "step"; id: string };
+  | { kind: "step"; id: string }
+  // The Sponsors tab, see crm.ts
+  | { kind: "sponsor"; id: string | null }
+  | { kind: "outcome"; id: string }
+  | { kind: "email"; id: string }
+  | { kind: "paste" }
+  | { kind: "templates" }
+  | { kind: "template"; id: string | null };
 
 type Option = [value: string, label: string];
 
 // ---------- Parts of a card ----------
 
-const choice = (name: string, legend: string, options: Option[], on: string, className = "") =>
+export const choice = (name: string, legend: string, options: Option[], on: string, className = "") =>
   `<fieldset class="choice ${className}"><legend>${legend}</legend><div>${options
     .map(([value, label]) => `<label><input type="radio" name="${name}" value="${value}" ${value === on ? "checked" : ""}><span>${label}</span></label>`)
     .join("")}</div></fieldset>`;
 
-const field = (name: string, label: string, value: string, more = "") =>
+export const field = (name: string, label: string, value: string, more = "") =>
   `<label class="field"><span>${label}</span><input name="${name}" value="${esc(value)}" autocomplete="off" ${more}></label>`;
 
 const euros = (name: string, label: string, value: string) =>
   field(name, label, value, 'inputmode="decimal" placeholder="0"');
 
 /** A date with a few quick picks above it. Picking one fills in the date. */
-const when = (name: string, label: string, value: string, picks: [label: string, date: string][], max = "") =>
+export const when = (name: string, label: string, value: string, picks: [label: string, date: string][], max = "") =>
   `<div class="when"><label class="field"><span>${label}</span><input type="date" name="${name}" value="${value}" ${max ? `max="${max}"` : ""}></label>
     <p>${picks.filter(([, date], i) => picks.findIndex((p) => p[1] === date) === i).map(([text, date]) => `<button type="button" data-pick="${name}" data-date="${date}" ${date === value ? 'aria-pressed="true"' : ""}>${text}</button>`).join("")}</p></div>`;
 
-const title = (label: string, name: string, placeholder = "") =>
+export const title = (label: string, name: string, placeholder = "") =>
   `<div class="head"><p class="label">${label}</p><input class="name" name="name" value="${esc(name)}" placeholder="${placeholder}" aria-label="Name" autocomplete="off" spellcheck="false"></div>`;
 
-const links = (...items: (string | false)[]) => `<div class="row">${items.filter(Boolean).join("")}</div>`;
-const link = (action: string, text: string) => `<button type="button" data-do="${action}">${text}</button>`;
-const closeLink = link("close", "Close");
+export const links = (...items: (string | false)[]) => `<div class="row">${items.filter(Boolean).join("")}</div>`;
+export const link = (action: string, text: string) => `<button type="button" data-do="${action}">${text}</button>`;
+export const closeLink = link("close", "Close");
 
 /** "Is it in?" with the date. The date can be in the past, or a first payment that is planned. */
 const paid = (a: Answers, legend: string, no: string, today: string) =>
@@ -150,7 +157,7 @@ function buildUp(c: Contact) {
 
 export function contactCard(f: Funding, c: Contact, a: Answers, today: string) {
   const label = c.captain ? "Captain, brings the gear" : routeLabel[c.route];
-  const notes = `<label class="field"><span>Notes</span><textarea name="notes" rows="2" placeholder="Who you spoke to, phone number">${esc(a.notes)}</textarea></label>`;
+  const notes = `<label class="field"><span>Notes</span><textarea name="notes" rows="2" placeholder="Anything to remember">${esc(a.notes)}</textarea></label>`;
   if (isLocked(f, c) && c.stage !== "out") {
     return `<form class="card" data-form="contact">${title(label, a.name)}
       <p>Businesses come on the pitch once the foundation is registered.</p>${notes}
@@ -166,7 +173,7 @@ export function contactCard(f: Funding, c: Contact, a: Answers, today: string) {
     ${notes}
     <p class="wrong" role="alert" hidden></p>
     <button class="btn">${c.stage === "out" ? "Back in the game" : "Play on"}</button>
-    ${links(c.stage !== "out" && c.id !== "door" && link("no", "They said no"), freeArmband && link("armband", "Give them the armband"), c.id !== "door" && link("remove", "Remove"), closeLink)}
+    ${links(c.stage !== "out" && c.id !== "door" && link("no", "They said no"), ROUTES[c.route].side === "sponsors" && !c.captain && link("lead", "People and calls"), freeArmband && link("armband", "Give them the armband"), c.id !== "door" && link("remove", "Remove"), closeLink)}
     ${buildUp(c)}
   </form>`;
 }
