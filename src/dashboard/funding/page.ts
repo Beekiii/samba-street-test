@@ -35,8 +35,8 @@ let modal: { card: Card; answers: Answers } | null = null;
 let scored: string | null = null;
 let showAll = false;
 let showAllEuros = false;
-/** Which tab: #finances, #sponsors, or else the Funding tab. */
-const tabOf = (hash: string): Tab => (hash === "#finances" ? "finances" : hash === "#sponsors" ? "sponsors" : "funding");
+/** Which tab: Sponsors opens first, #finances is Finances, and #funding or a part of it (#bank) is Funding. */
+const tabOf = (hash: string): Tab => (hash === "#finances" ? "finances" : hash === "#sponsors" || !hash || hash === "#" ? "sponsors" : "funding");
 /** The Finances tab: which month, and what the list shows. */
 const view: statement.View = { month: monthOf(now), filter: { side: "", category: "", search: "" }, open: {}, people: null };
 /** The Sponsors tab: what the list shows, and who's in the middle of the line-up with their answers. */

@@ -211,7 +211,7 @@ Videos in a post are a later step: they will most likely be embedded from YouTub
 
 ## The dashboard (private)
 
-Three tabs. **Funding:** who to ask next, whose turn it is and what's in the bank, on a pitch with a shirt for every person, club and business. **Finances:** what came in and went out per month, and every transaction. **Sponsors:** calling and emailing clubs and businesses, one at a time. It's on **https://sambastreet.charity/dashboard/funding/**, behind a Google login that only works for you. Nothing on the website links to it, and search engines skip it.
+Three tabs. **Sponsors** (where it opens): calling and emailing clubs and businesses, one at a time. **Funding:** who to ask next, whose turn it is and what's in the bank, on a pitch with a shirt for every person, club and business. **Finances:** what came in and went out per month, and every transaction. It's on **https://sambastreet.charity/dashboard/funding/**, behind a Google login that only works for you. Nothing on the website links to it, and search engines skip it.
 
 - **Open it:** click the Samba Street icon in the Dock, or go to the address. You only sign in the first time on each laptop.
 - **Update it:** everything goes by clicking. Drag a shirt or click it and fill in the yellow card. Your change is saved with "Play on", or when you click another shirt. "Close" or Escape cancels it. "New signing" on the bench adds someone.
