@@ -213,7 +213,7 @@ async function main(argv) {
   const test = argv.includes("--test");
   const areaFile = argv[argv.indexOf("--area") + 1];
   if (!file) throw new Error("Which list? node src/dashboard/funding/enrich.mjs private/imports/<list>.tsv");
-  const env = existsSync("private/.env") ? Object.fromEntries(readFileSync("private/.env", "utf8").split("\n").map((l) => l.split("=").map((s) => s.trim())).filter(([k, v]) => k && v)) : {};
+  const env = existsSync("private/.env") ? Object.fromEntries(readFileSync("private/.env", "utf8").split(/\r?\n/).map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim().replace(/^(["'])(.*)\1$/, "$2")]).filter(([k, v]) => k && v)) : {};
   const key = test ? TEST_KEY : process.env.KVK_API_KEY ?? env.KVK_API_KEY;
   if (!key) throw new Error("No KVK_API_KEY: put KVK_API_KEY=… in private/.env, or use --test.");
 
