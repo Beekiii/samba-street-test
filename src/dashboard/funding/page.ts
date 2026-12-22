@@ -793,16 +793,22 @@ function sentEmail(id: string, a: Answers) {
 }
 
 function pasteList(form: Element, a: Answers) {
-  const { rows, clubs } = leads.parseList(a.rows, leads.sponsorsOf(data));
+  const { rows, clubs, updates } = leads.parseList(a.rows, leads.sponsorsOf(data));
   if (clubs.length) {
     modal = null;
     return change(`${clubs.length} clubs from a list`, (f) => void (f.clubs = leads.mergeClubs(f.clubs ?? [], clubs, newId).list));
   }
-  if (!rows.length) return wrong(form, "There's nothing new to add.", "rows");
+  if (!rows.length && !updates.length) return wrong(form, "There's nothing new to add.", "rows");
   modal = null;
   crmView.open.bench = true;
   const source = a.source ?? "";
-  change(`${rows.length} from a list`, (f) => void f.contacts.push(...rows.map((r) => leads.fromRow(r, newId(), now, source))));
+  change([rows.length && `${rows.length} from a list`, updates.length && `${updates.length} updated`].filter(Boolean).join(", "), (f) => {
+    f.contacts.push(...rows.map((r) => leads.fromRow(r, newId(), now, source)));
+    for (const u of updates) {
+      const c = f.contacts.find((x) => x.id === u.id);
+      if (c) leads.applyUpdate(c, u.fields);
+    }
+  });
 }
 
 const openClub = (name: string) => openDialog({ kind: "club", name }, crm.clubAnswers(leads.clubOf(data, name), name));

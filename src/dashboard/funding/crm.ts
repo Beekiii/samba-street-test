@@ -4,7 +4,7 @@ import { choice, closeLink, field, link, links, title, when, type Answers } from
 import { dayName, eur, formatDate, isLocked, isRegistered, STAGES, type Club, type Contact, type Funding, type Person, type Template } from "./numbers";
 import {
   byPriority, clubOf, clubs, clubsOf, clubTable, fill, isContacted, GROUPS, groupOf, grouped, KINDS, nextUp, offset, OUTCOMES, outcomesFor, parseList,
-  PRIORITIES, sponsors, sponsorsOf, workday,
+  PRIORITIES, sizeOf, sponsors, sponsorsOf, workday,
   type Group, type Kind, type Priority, type Stats,
 } from "./leads";
 import { esc } from "./pitch";
@@ -40,6 +40,21 @@ const siteText = (w: string) => w.replace(/^https?:\/\//i, "").replace(/^www\./,
 const townOf = (f: Funding, c: Contact) => c.place || (clubOf(f, clubsOf(c)[0] ?? "")?.town ?? "").replace(/\s*\(.*\)$/, "");
 const searchLink = (f: Funding, c: Contact) =>
   `https://www.google.com/search?q=${encodeURIComponent([c.name, townOf(f, c)].filter(Boolean).join(" "))}`;
+/** Sector, size and KvK number, with the day it was looked up. */
+function kvkLine(c: Contact) {
+  if (!c.kvk && !c.sector && c.employees == null) return "";
+  const parts = [
+    c.sector && esc(c.sector),
+    sizeOf(c.employees),
+    c.kvk && `<a href="https://www.kvk.nl/zoeken/?source=all&q=${c.kvk}" target="_blank" rel="noopener">KvK ${c.kvk}</a>`,
+    c.checked && `checked ${short(c.checked)}`,
+  ].filter(Boolean);
+  return `<p class="kvkl">${parts.join(" · ")}</p>`;
+}
+
+/** What they told the KvK: no unsolicited advertising by post or at the door. */
+const NO_MAILING = "They told the KvK they don't want unsolicited advertising by post or at the door. Better to call first.";
+
 /** "Sponsors Club A (Town), Club B": each club opens its card. */
 function clubLine(f: Funding, c: Contact) {
   const list = clubsOf(c);
@@ -140,6 +155,8 @@ export function focus(f: Funding, c: Contact, a: Answers, l: { done: Contact[]; 
       <h2 class="lead"><button type="button" data-lead="${c.id}" title="People and details">${esc(c.name)}</button></h2>
       <p class="sub">${[named && who(person), esc(c.place ?? ""), c.route === "clubs" ? "Club" : "", site].filter(Boolean).join(" · ")}</p>
       ${clubLine(f, c)}
+      ${kvkLine(c)}
+      ${c.noMailing ? `<p class="nomail">${NO_MAILING}</p>` : ""}
       ${named ? "" : `<div class="find"><p><b>Nobody known yet.</b> Ask for whoever does the sponsoring, and write their name down below.</p>
         <p>${c.website ? `<a href="${esc(siteLink(c.website))}" target="_blank" rel="noopener">Their website</a> · ` : ""}<a href="${esc(searchLink(f, c))}" target="_blank" rel="noopener">Search for them</a> · <button type="button" data-lead="${c.id}">Add someone</button></p></div>`}
       ${phone ? `<p class="tel"><a href="${phoneLink(phone)}">${esc(phone)}</a></p>` : `<p class="nophone">No phone number yet. <button type="button" data-lead="${c.id}">Add one</button></p>`}
@@ -211,7 +228,7 @@ function row(c: Contact, now: string, group: Group) {
   const canLineUp = ["bench", "week", "later", "theirs"].includes(group);
   return `<div class="rc"><button type="button" class="nm" data-lead="${c.id}"><b>${esc(c.name)}</b><small>${small || typeOf(c)}</small></button>
     <div>${bar(c)}</div>${strip(c, now)}
-    <div class="nx"><span>${esc(c.next)}</span><small>${dueText(c, now) || (c.stage === 4 ? esc(c.log?.find((t) => t.kind !== "note")?.text ?? "") : c.stage === "out" ? esc(c.log?.[0]?.text ?? "") : esc(c.place || c.level || ""))}</small></div>
+    <div class="nx"><span>${esc(c.next)}</span><small>${dueText(c, now) || (c.stage === 4 ? esc(c.log?.find((t) => t.kind !== "note")?.text ?? "") : c.stage === "out" ? esc(c.log?.[0]?.text ?? "") : esc([c.sector, sizeOf(c.employees), c.place].filter(Boolean).join(" · ") || c.level || ""))}</small></div>
     <div class="go">${canLineUp ? `<button type="button" data-lineup="${c.id}" title="Put in today's line-up">Line up</button>` : ""}</div></div>`;
 }
 
@@ -220,7 +237,7 @@ const matches = (c: Contact, v: CrmView) => {
   if (v.club === "*" ? !clubsOf(c).length : v.club && !sponsors(c, v.club)) return false;
   const q = v.search.trim().toLowerCase();
   if (!q) return true;
-  return [c.name, ...clubsOf(c), c.level, c.place, c.website, c.notes, ...(c.people ?? []).flatMap((p) => [p.name, p.email, p.phone])].some((t) => t?.toLowerCase().includes(q));
+  return [c.name, ...clubsOf(c), c.level, c.place, c.website, c.sector, c.kvk, c.notes, ...(c.people ?? []).flatMap((p) => [p.name, p.email, p.phone])].some((t) => t?.toLowerCase().includes(q));
 };
 
 export function found(f: Funding, now: string, v: CrmView) {
@@ -278,6 +295,7 @@ function aside(s: Stats, f: Funding) {
     <div class="fn">${s.funnel.map((r) => `<p><span>${r.name}</span><span>${r.count}</span></p><div><i style="width:${(r.count / first) * 100}%"></i></div>`).join("")}</div>
     ${s.emails.length ? `<table class="wt"><tr><th>First email</th><th>Sent</th><th>Answered</th></tr>${s.emails.map((e) => `<tr><td>${esc(e.name)}</td><td>${e.sent}</td><td>${e.answered}</td></tr>`).join("")}</table>` : ""}
     <table class="wt"><tr><th>Who</th><th>Asked</th><th>Signed</th></tr>${s.who.map((w) => `<tr><td>${w.name}</td><td>${w.asked}</td><td>${w.signed}</td></tr>`).join("")}</table>
+    ${s.sizes.length ? `<table class="wt"><tr><th>Size (KvK)</th><th>Asked</th><th>Signed</th></tr>${s.sizes.map((w) => `<tr><td>${w.name}</td><td>${w.asked}</td><td>${w.signed}</td></tr>`).join("")}</table>` : ""}
     ${clubList(f)}
     <p class="tpl"><button type="button" class="btn-line" data-do="templates">Email templates${templates ? ` (${templates})` : ""}</button></p>`;
 }
@@ -329,6 +347,8 @@ export function sponsorCard(f: Funding, c: Contact | null, a: Answers, now: stri
     ${choice("route", "Who are they?", [["business", "A business"], ["clubs", "A club"]], a.route)}
     ${a.route === "business" ? `<div class="pair">${field("clubs", "Which clubs do they sponsor?", a.clubs, 'list="crm-clubs" placeholder="Commas between them"')}${field("level", "As what?", a.level, 'placeholder="Main sponsor"')}</div><datalist id="crm-clubs">${known.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
       ${c ? clubLine(f, c) : ""}` : ""}
+    ${c ? kvkLine(c) : ""}
+    ${c?.noMailing ? `<p class="hint">${NO_MAILING}</p>` : ""}
     ${choice("priority", "When to ask them", [["1", PRIORITIES[1]], ["2", PRIORITIES[2]], ["3", PRIORITIES[3]]], a.priority || "2")}
     <div class="pair">${field("place", "Place", a.place)}${field("website", "Website", a.website, 'placeholder="example.nl"')}</div>
     <fieldset class="people"><legend>Who to talk to <small>A phone or email without a name is their general one.</small></legend>${Array.from({ length: Number(a.people) || 1 }, (_, i) => person(i)).join("")}
@@ -361,6 +381,7 @@ export function emailCard(f: Funding, c: Contact, a: Answers) {
     <button type="button" class="btn line" data-do="mail">Open in your email</button>
     ${templates.length ? "" : '<p class="hint">Send the same email to many? Save it as a template: <button type="button" data-do="templates">Email templates</button>.</p>'}
     ${!clubsOf(c).length && templates.find((t) => t.id === a.template)?.body.includes("{club}") ? '<p class="hint"><b>Check the email:</b> this template names their club, and no club is filled in for them.</p>' : ""}
+    ${c.noMailing ? `<p class="hint"><b>Note:</b> ${NO_MAILING}</p>` : ""}
     <p class="hint">"It's sent" puts it in the build-up, and the ball is theirs for a week.</p>
     <p class="wrong" role="alert" hidden></p>
     <button class="btn">It's sent</button>
@@ -369,7 +390,7 @@ export function emailCard(f: Funding, c: Contact, a: Answers) {
 }
 
 export function pastePreview(f: Funding, text: string) {
-  const { rows, skipped, clubs: clubRows } = parseList(text, sponsorsOf(f));
+  const { rows, skipped, updates, clubs: clubRows } = parseList(text, sponsorsOf(f));
   if (clubRows.length) {
     const again = clubRows.filter((k) => clubOf(f, k.name)).length;
     const names = clubRows.slice(0, 4).map((k) => `${esc(k.name)}${k.town ? ` (${esc(k.town)})` : ""}`).join(", ");
@@ -379,18 +400,22 @@ export function pastePreview(f: Funding, text: string) {
       html: `A list of clubs: ${names}${clubRows.length > 4 ? ` and ${clubRows.length - 4} more` : ""}. ${again ? `${clubRows.length - again} new, ${again} already there and filled in again.` : "All new."} They come in as club cards, not in the line-up.`,
     };
   }
-  if (!rows.length && !skipped.length) return { count: 0, button: "Put them on the bench", html: "Nothing to add yet." };
+  if (!rows.length && !skipped.length && !updates.length) return { count: 0, button: "Put them on the bench", html: "Nothing to add yet." };
   const names = rows.slice(0, 3).map((r) => `${esc(r.name)}${r.clubs.length ? ` (sponsors ${esc(r.clubs.join(", "))})` : ""}`).join(", ");
   const parts = ([1, 2, 3] as Priority[]).map((p) => [p, rows.filter((r) => r.priority === p).length] as const).filter(([, n]) => n);
-  const html = `${rows.length ? `${rows.length} new${parts.length ? ` (${parts.map(([p, n]) => `${n} ${PRIORITIES[p].toLowerCase()}`).join(", ")})` : ""}: ${names}${rows.length > 3 ? ` and ${rows.length - 3} more` : ""}.` : "Nothing new."}${skipped.length ? ` ${skipped.length} already on the list (same name or website), so left out: ${skipped.slice(0, 3).map(esc).join(", ")}${skipped.length > 3 ? " …" : ""}.` : ""}`;
-  return { count: rows.length, button: rows.length ? `Put ${rows.length} on the bench` : "Put them on the bench", html };
+  const withKvk = rows.filter((r) => r.kvk).length;
+  const html = `${rows.length ? `${rows.length} new${parts.length ? ` (${parts.map(([p, n]) => `${n} ${PRIORITIES[p].toLowerCase()}`).join(", ")})` : ""}: ${names}${rows.length > 3 ? ` and ${rows.length - 3} more` : ""}.${withKvk ? ` ${withKvk} with KvK data.` : ""}` : "Nothing new."}`
+    + (updates.length ? ` ${updates.length} already on the list get newer KvK data (their calls, people and notes stay): ${updates.slice(0, 3).map((u) => esc(u.name)).join(", ")}${updates.length > 3 ? " …" : ""}.` : "")
+    + (skipped.length ? ` ${skipped.length} already on the list (same KvK number, website or name), so left out: ${skipped.slice(0, 3).map(esc).join(", ")}${skipped.length > 3 ? " …" : ""}.` : "");
+  const button = rows.length ? `Put ${rows.length} on the bench${updates.length ? `, update ${updates.length}` : ""}` : updates.length ? `Update ${updates.length}` : "Put them on the bench";
+  return { count: rows.length + updates.length, button, html };
 }
 
 export function pasteCard(f: Funding, a: Answers) {
   const p = pastePreview(f, a.rows);
   return `<form class="card wide-card" data-form="paste" novalidate>
     <div class="head"><p class="label">On the bench</p><h2>Paste a list</h2></div>
-    <p>Choose the file, or copy the rows in a spreadsheet and paste them. With a first row of column names (Company, Sponsors these clubs, Priority, Sponsor level, Contact person, Email, Phone, Place, Website) the order doesn't matter. Without one: name, club or business, the clubs they sponsor, contact person, email, phone, place, website.</p>
+    <p>Choose the file, or copy the rows in a spreadsheet and paste them. With a first row of column names (Company, Sponsors these clubs, Priority, Sponsor level, Contact person, Email, Phone, Place, Website, and the KvK columns from enrich.mjs) the order doesn't matter. Someone already on the list only gets newer KvK data. Without one: name, club or business, the clubs they sponsor, contact person, email, phone, place, website.</p>
     <p>A list with Club and Town and no company becomes club cards.</p>
     <label class="field file"><span>A file</span><input type="file" accept=".tsv,.csv,.txt,text/plain,text/csv,text/tab-separated-values" data-file></label>
     <label class="field"><span>The rows</span><textarea name="rows" rows="8" spellcheck="false" wrap="off">${esc(a.rows)}</textarea></label>

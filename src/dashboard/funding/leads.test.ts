@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   answered, clubsOf, clubTable, fill, fromRow, grouped, groupOf, lineUp, lineup, logTouch, mailto, mergeClubs, nextUp, parseList, reached,
-  readPriority, stats, workday,
+  applyUpdate, readPriority, sizeOf, stats, workday,
 } from "./leads.ts";
 import type { Contact, Funding } from "./numbers.ts";
 
@@ -168,6 +168,41 @@ test("pasting a list of club sponsors: several clubs, the priority, the level, a
   assert.equal(fromRow(p.rows[1], "y", NOW).log![0].text, "Pasted in from a list");
 });
 
+test("a list with KvK data: the columns, doubles by KvK number, and newer data for who's already there", () => {
+  const head = "Company\tWebsite\tSponsors these clubs\tPriority\tKvK number\tLocation number\tTown\tSector\tEmployees\tNon-mailing\tChecked";
+  const text = [
+    head,
+    "Firm A\tfirma.nl\tVV One\t1 - Start here\t12345678\t000012345678\tSomewhere\tBakeries\t12\tyes\t2027-01-10",
+    "Firm A Again\t\tVV One\t1 - Start here\t12345678\t000012345678\tSomewhere\tBakeries\t12\tyes\t2027-01-10", // same KvK number
+    "Old Name Garage\t\tFC Two\t2 - Next\t87654321\t\tElsewhere\tGarages\t3\tno\t2027-01-10", // already there
+    "Firm C\t\tFC Two\t3 - Later\t\t\t\t\t\t\t", // not in the KvK
+  ].join("\n");
+  const there = contact({ name: "Old Name Garage", stage: 2, kvk: undefined, people: [{ name: "Rob" }], notes: "Mine", log: [{ date: NOW, kind: "call", text: "Talked", outcome: "info" }] });
+  const p = parseList(text, [there]);
+  assert.deepEqual(p.rows.map((x) => x.name), ["Firm A", "Firm C"]);
+  assert.deepEqual(p.skipped, ["Firm A Again"]);
+  const a = fromRow(p.rows[0], "a", NOW);
+  assert.deepEqual([a.kvk, a.branch, a.place, a.sector, a.employees, a.noMailing, a.checked], ["12345678", "000012345678", "Somewhere", "Bakeries", 12, true, "2027-01-10"]);
+  const c = fromRow(p.rows[1], "c", NOW);
+  assert.deepEqual([c.kvk, c.employees, c.noMailing], [undefined, undefined, undefined]);
+
+  // Who's already there only gets the KvK data: their stage, people, notes and calls stay.
+  assert.deepEqual(p.updates, [{ id: there.id, name: "Old Name Garage", fields: { kvk: "87654321", sector: "Garages", employees: 3, noMailing: false, checked: "2027-01-10", place: "Elsewhere" } }]);
+  applyUpdate(there, p.updates[0].fields);
+  assert.deepEqual([there.stage, there.people, there.notes, there.log!.length, there.kvk], [2, [{ name: "Rob" }], "Mine", 1, "87654321"]);
+
+  // The same list again: nothing newer, so nothing to update. A later check with a change is.
+  assert.deepEqual(parseList(text, [there]).updates, []);
+  const later = parseList(text.replace("Garages\t3\tno\t2027-01-10", "Garages\t25\tno\t2028-01-10"), [there]);
+  assert.deepEqual(later.updates[0].fields.employees, 25);
+  // Another KvK number for the same name is someone else: left alone.
+  assert.deepEqual(parseList(text.replace("87654321", "11112222").replace("2027-01-10", "2028-01-10"), [there]).updates.length, 0);
+});
+
+test("sizes from the number of people", () => {
+  assert.deepEqual([undefined, 0, 1, 2, 9, 10, 49, 50, 100, 2000].map(sizeOf), ["", "No staff", "1 person", "2–9 people", "2–9 people", "10–49 people", "10–49 people", "50–99 people", "100+ people", "100+ people"]);
+});
+
 test("the priority, however it's written", () => {
   assert.deepEqual(["1 - Start here", "2 - Next", "3 - Later", "start", "Backup", "later", "", "maybe"].map(readPriority), [1, 2, 3, 1, 2, 3, undefined, undefined]);
 });
@@ -217,8 +252,13 @@ test("what works", () => {
   assert.deepEqual([s.week[0].emails, s.week[1].calls, s.weekCalls, s.weekEmails], [2, 1, 1, 2]);
   assert.equal(s.who.length, 3); // no priorities yet, so no rows for them
 
+  assert.deepEqual(s.sizes, []); // no KvK data yet
+
   f.contacts[0].priority = 1;
   f.contacts[1].priority = 1;
+  f.contacts[0].employees = 12;
+  f.contacts[1].employees = 30;
+  assert.deepEqual(stats(f, NOW).sizes, [{ name: "10–49 people", asked: 2, signed: 1 }]);
   assert.deepEqual(stats(f, NOW).who.slice(3), [
     { name: "Start here", asked: 2, signed: 1 }, { name: "Next", asked: 1, signed: 0 }, { name: "Later", asked: 0, signed: 0 },
   ]);

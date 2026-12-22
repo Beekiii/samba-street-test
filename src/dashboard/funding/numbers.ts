@@ -69,6 +69,17 @@ export type Contact = {
   priority?: 1 | 2 | 3;
   /** Their sponsor level, as the club calls it: "Main sponsor", "Bronze sponsor". */
   level?: string;
+  /** From the KvK (see enrich.mjs): their KvK number and location number. */
+  kvk?: string;
+  branch?: string;
+  /** Their main activity, in the KvK's words. */
+  sector?: string;
+  /** Working people, as they told the KvK: often not kept up to date, so it's shown as a size. */
+  employees?: number;
+  /** In the KvK: no unsolicited advertising by post or at the door. */
+  noMailing?: boolean;
+  /** The day the KvK data was looked up. */
+  checked?: string;
   /** Every call, email and meeting, the newest first. */
   log?: Touch[];
 };

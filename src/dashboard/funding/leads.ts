@@ -17,6 +17,10 @@ export const clubsOf = (c: Contact): string[] =>
 export const and = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0] ?? "");
 
 export const PRIORITIES = { 1: "Start here", 2: "Next", 3: "Later" } as const;
+
+/** People, as a size: the KvK number is what they once told, so a class says more than a count. */
+export const SIZES = [[1, "1 person"], [9, "2–9 people"], [49, "10–49 people"], [99, "50–99 people"], [Infinity, "100+ people"]] as const;
+export const sizeOf = (n?: number) => (n == null ? "" : n === 0 ? "No staff" : SIZES.find(([max]) => n <= max)![1]);
 export type Priority = keyof typeof PRIORITIES;
 /** Without a priority, in the middle. */
 export const priorityOf = (c: Contact): Priority => c.priority ?? 2;
@@ -206,10 +210,18 @@ export const mailto = (to: string, subject: string, body: string) =>
 export type Row = {
   name: string; route: Route; clubs: string[]; place: string; website: string; person: Person | null;
   priority?: Priority; level: string;
-};
+} & KvkData;
+
+/** What the KvK knows, from a list made with enrich.mjs. */
+export type KvkData = Partial<Pick<Contact, "kvk" | "branch" | "sector" | "employees" | "noMailing" | "checked">>;
+/** A contact that's already there, with newer KvK data from a list. */
+export type Update = { id: string; name: string; fields: KvkData & { place?: string } };
 export type ClubRow = Omit<Club, "id">;
 
-const COLUMNS = ["name", "type", "club", "person", "role", "email", "phone", "place", "website", "priority", "level"] as const;
+const COLUMNS = [
+  "name", "type", "club", "person", "role", "email", "phone", "place", "website", "priority", "level",
+  "kvk", "branch", "sector", "employees", "nomailing", "checked",
+] as const;
 type Column = (typeof COLUMNS)[number];
 /** Without a header row, the columns are in this order. */
 const ORDER: Column[] = ["name", "type", "club", "person", "email", "phone", "place", "website"];
@@ -225,6 +237,12 @@ const HEADERS: Record<Column, string[]> = {
   website: ["website", "site", "web", "url"],
   priority: ["priority", "prioriteit"],
   level: ["sponsor level", "level", "sponsorship", "package", "pakket"],
+  kvk: ["kvk number", "kvk", "kvk-nummer", "kvknummer", "kvk nummer"],
+  branch: ["location number", "vestigingsnummer"],
+  sector: ["sector", "branche", "activity"],
+  employees: ["employees", "people", "werkzame personen", "medewerkers"],
+  nomailing: ["non-mailing", "no mailing", "nonmailing"],
+  checked: ["checked", "checked on"],
 };
 /** "Teams (Aug 2025):" is "teams". */
 const plain = (cell: string) => cell.trim().toLowerCase().replace(/[:*]$/, "").replace(/\s*\(.*\)$/, "");
@@ -275,23 +293,37 @@ export function parseList(text: string, existing: Contact[]) {
   const named = cells[0]?.map(header) ?? [];
   const rows: Row[] = [];
   const skipped: string[] = [];
-  if (!named.includes("name") && named.includes("club") && named.includes("place")) return { rows, skipped, clubs: clubRows(cells) };
+  const updates: Update[] = [];
+  if (!named.includes("name") && named.includes("club") && named.includes("place")) return { rows, skipped, updates, clubs: clubRows(cells) };
 
   const hasHeader = named.includes("name") && named.filter(Boolean).length >= 2;
   const columns = hasHeader ? named : ORDER;
-  const seen = new Set(existing.map((c) => c.name.trim().toLowerCase()));
-  const sites = new Set(existing.map((c) => siteOf(c.website)).filter(Boolean));
+  // Who's already there: by KvK number first, then website, then name.
+  const byKvk = new Map(existing.filter((c) => c.kvk).map((c) => [c.kvk!, c]));
+  const bySite = new Map(existing.filter((c) => siteOf(c.website)).map((c) => [siteOf(c.website), c]));
+  const byName = new Map(existing.map((c) => [c.name.trim().toLowerCase(), c]));
+  const kvks = new Set<string>(), sites = new Set<string>(), names = new Set<string>();
   for (const line of hasHeader ? cells.slice(1) : cells) {
     const get = (col: Column) => line[columns.indexOf(col)] ?? "";
     const name = get("name");
     if (!name) continue;
     const site = siteOf(get("website"));
-    if (seen.has(name.toLowerCase()) || (site && sites.has(site))) {
+    const kvk = get("kvk").replace(/\D/g, "");
+    const data = kvkData(get);
+    const there = (kvk && byKvk.get(kvk)) || (site && bySite.get(site)) || byName.get(name.toLowerCase());
+    if (there) {
+      const fields = newer(there, data, get("place"));
+      if (fields) updates.push({ id: there.id, name: there.name, fields });
+      else skipped.push(name);
+      continue;
+    }
+    if ((kvk && kvks.has(kvk)) || (site && sites.has(site)) || names.has(name.toLowerCase())) {
       skipped.push(name);
       continue;
     }
-    seen.add(name.toLowerCase());
+    if (kvk) kvks.add(kvk);
     if (site) sites.add(site);
+    names.add(name.toLowerCase());
     const person: Person = { name: get("person") };
     for (const col of ["role", "phone", "email"] as const) if (get(col)) person[col] = get(col);
     // Several clubs in one cell, with commas between them (in a list with tabs or semicolons).
@@ -300,10 +332,44 @@ export function parseList(text: string, existing: Contact[]) {
     rows.push({
       name, route: routeOf(get("type"), name, clubs), clubs, place: get("place"), website: get("website"),
       person: person.name || person.phone || person.email ? person : null,
-      ...(priority && { priority }), level: get("level"),
+      ...(priority && { priority }), level: get("level"), ...data,
     });
   }
-  return { rows, skipped, clubs: [] as ClubRow[] };
+  return { rows, skipped, updates, clubs: [] as ClubRow[] };
+}
+
+/** The KvK columns of a row, only the ones that are filled in. */
+function kvkData(get: (col: Column) => string): KvkData {
+  const d: KvkData = {};
+  const kvk = get("kvk").replace(/\D/g, "");
+  if (/^\d{8}$/.test(kvk)) d.kvk = kvk;
+  const branch = get("branch").replace(/\D/g, "");
+  if (branch) d.branch = branch;
+  if (get("sector")) d.sector = get("sector");
+  const people = Number.parseInt(get("employees"), 10);
+  if (Number.isInteger(people) && people >= 0) d.employees = people;
+  const mailing = get("nomailing").toLowerCase();
+  if (/^(yes|ja|true|1)$/.test(mailing)) d.noMailing = true;
+  else if (/^(no|nee|false|0)$/.test(mailing)) d.noMailing = false;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(get("checked"))) d.checked = get("checked");
+  return d;
+}
+
+/**
+ * Newer KvK data for a contact that's already there: the KvK fields are refreshed, a place only
+ * when there's none yet. Their people, calls, stage, notes and clubs are never touched.
+ */
+function newer(c: Contact, d: KvkData, place: string): Update["fields"] | null {
+  if (!d.kvk || (c.checked && d.checked && d.checked <= c.checked) || (c.kvk && c.kvk !== d.kvk)) return null;
+  const fields: Update["fields"] = { ...d };
+  if (!c.place && place) fields.place = place;
+  const changed = (Object.keys(fields) as (keyof Update["fields"])[]).some((k) => k !== "checked" && fields[k] !== c[k]);
+  return changed || !c.checked ? fields : null;
+}
+
+/** Puts the newer KvK data on a contact. */
+export function applyUpdate(c: Contact, fields: Update["fields"]) {
+  Object.assign(c, fields);
 }
 
 function clubRows(cells: string[][]): ClubRow[] {
@@ -351,6 +417,8 @@ export function mergeClubs(list: Club[], rows: ClubRow[], newId: () => string) {
 export const fromRow = (r: Row, id: string, now: string, source = ""): Contact => ({
   id, name: r.name, route: r.route, stage: 0, turn: null, next: "", due: null, since: now, notes: "", history: [],
   ...(r.clubs.length && { clubs: r.clubs }), ...(r.priority && { priority: r.priority }), ...(r.level && { level: r.level }),
+  ...(r.kvk && { kvk: r.kvk }), ...(r.branch && { branch: r.branch }), ...(r.sector && { sector: r.sector }),
+  ...(r.employees != null && { employees: r.employees }), ...(r.noMailing != null && { noMailing: r.noMailing }), ...(r.checked && { checked: r.checked }),
   ...(r.place && { place: r.place }), ...(r.website && { website: r.website }),
   ...(r.person && { people: [r.person] }),
   log: [{ date: now, kind: "note", text: source.trim() ? `From: ${source.trim()}` : "Pasted in from a list" }],
@@ -403,6 +471,10 @@ export function stats(f: Funding, now: string, templates: Template[] = f.templat
         ? ([1, 2, 3] as Priority[]).map((p) => row(PRIORITIES[p], all.filter((c) => priorityOf(c) === p)))
         : []),
     ],
+    // Which size says yes: only once the KvK data is there.
+    sizes: [...SIZES.map(([, name]) => name), "No staff"]
+      .map((name) => row(name, all.filter((c) => sizeOf(c.employees) === name)))
+      .filter((r) => all.some((c) => sizeOf(c.employees) === r.name)),
     week,
     weekCalls: week.reduce((n, d) => n + d.calls, 0),
     weekEmails: week.reduce((n, d) => n + d.emails, 0),

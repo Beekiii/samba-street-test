@@ -21,6 +21,10 @@ export function problem(data) {
     }
     if (c.clubs != null && (!Array.isArray(c.clubs) || c.clubs.some((k) => typeof k !== "string"))) return `the clubs of ${c.name || "a shirt"} are damaged`;
     if (c.priority != null && ![1, 2, 3].includes(c.priority)) return `${c.name || "a shirt"} has a wrong priority`;
+    if (c.kvk != null && !/^\d{8}$/.test(c.kvk)) return `${c.name || "a shirt"} has a wrong KvK number`;
+    if (c.employees != null && !Number.isInteger(c.employees)) return `${c.name || "a shirt"} has a wrong number of people`;
+    if (c.noMailing != null && typeof c.noMailing !== "boolean") return `${c.name || "a shirt"} has a wrong mailing indicator`;
+    if (!isDate(c.checked)) return `${c.name || "a shirt"} has a wrong date for the KvK data`;
   }
   if (data.clubs != null && (!Array.isArray(data.clubs) || data.clubs.some((k) => !k.id || !k.name))) return "the list of clubs is damaged";
   for (const t of data.templates ?? []) {
