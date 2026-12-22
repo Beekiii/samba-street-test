@@ -40,20 +40,11 @@ const siteText = (w: string) => w.replace(/^https?:\/\//i, "").replace(/^www\./,
 const townOf = (f: Funding, c: Contact) => c.place || (clubOf(f, clubsOf(c)[0] ?? "")?.town ?? "").replace(/\s*\(.*\)$/, "");
 const searchLink = (f: Funding, c: Contact) =>
   `https://www.google.com/search?q=${encodeURIComponent([c.name, townOf(f, c)].filter(Boolean).join(" "))}`;
-/** Sector, size and KvK number, with the day it was looked up. */
+/** Sector and size, from the KvK. */
 function kvkLine(c: Contact) {
-  if (!c.kvk && !c.sector && c.employees == null) return "";
-  const parts = [
-    c.sector && esc(c.sector),
-    sizeOf(c.employees),
-    c.kvk && `<a href="https://www.kvk.nl/zoeken/?source=all&q=${c.kvk}" target="_blank" rel="noopener">KvK ${c.kvk}</a>`,
-    c.checked && `checked ${short(c.checked)}`,
-  ].filter(Boolean);
-  return `<p class="kvkl">${parts.join(" · ")}</p>`;
+  const parts = [c.sector && esc(c.sector), sizeOf(c.employees)].filter(Boolean);
+  return parts.length ? `<p class="kvkl">${parts.join(" · ")}</p>` : "";
 }
-
-/** What they told the KvK: no unsolicited advertising by post or at the door. */
-const NO_MAILING = "They told the KvK they don't want unsolicited advertising by post or at the door. Better to call first.";
 
 /** "Sponsors Club A (Town), Club B": each club opens its card. */
 function clubLine(f: Funding, c: Contact) {
@@ -156,7 +147,6 @@ export function focus(f: Funding, c: Contact, a: Answers, l: { done: Contact[]; 
       <p class="sub">${[named && who(person), esc(c.place ?? ""), c.route === "clubs" ? "Club" : "", site].filter(Boolean).join(" · ")}</p>
       ${clubLine(f, c)}
       ${kvkLine(c)}
-      ${c.noMailing ? `<p class="nomail">${NO_MAILING}</p>` : ""}
       ${named ? "" : `<div class="find"><p><b>Nobody known yet.</b> Ask for whoever does the sponsoring, and write their name down below.</p>
         <p>${c.website ? `<a href="${esc(siteLink(c.website))}" target="_blank" rel="noopener">Their website</a> · ` : ""}<a href="${esc(searchLink(f, c))}" target="_blank" rel="noopener">Search for them</a> · <button type="button" data-lead="${c.id}">Add someone</button></p></div>`}
       ${phone ? `<p class="tel"><a href="${phoneLink(phone)}">${esc(phone)}</a></p>` : `<p class="nophone">No phone number yet. <button type="button" data-lead="${c.id}">Add one</button></p>`}
@@ -347,7 +337,6 @@ export function sponsorCard(f: Funding, c: Contact | null, a: Answers, now: stri
     ${a.route === "business" ? `<div class="pair">${field("clubs", "Which clubs do they sponsor?", a.clubs, 'list="crm-clubs" placeholder="Commas between them"')}${field("level", "As what?", a.level, 'placeholder="Main sponsor"')}</div><datalist id="crm-clubs">${known.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
       ${c ? clubLine(f, c) : ""}` : ""}
     ${c ? kvkLine(c) : ""}
-    ${c?.noMailing ? `<p class="hint">${NO_MAILING}</p>` : ""}
     ${choice("priority", "When to ask them", [["1", PRIORITIES[1]], ["2", PRIORITIES[2]], ["3", PRIORITIES[3]]], a.priority || "2")}
     <div class="pair">${field("place", "Place", a.place)}${field("website", "Website", a.website, 'placeholder="example.nl"')}</div>
     <fieldset class="people"><legend>Who to talk to <small>A phone or email without a name is their general one.</small></legend>${Array.from({ length: Number(a.people) || 1 }, (_, i) => person(i)).join("")}
@@ -380,7 +369,6 @@ export function emailCard(f: Funding, c: Contact, a: Answers) {
     <button type="button" class="btn line" data-do="mail">Open in your email</button>
     ${templates.length ? "" : '<p class="hint">Send the same email to many? Save it as a template: <button type="button" data-do="templates">Email templates</button>.</p>'}
     ${!clubsOf(c).length && templates.find((t) => t.id === a.template)?.body.includes("{club}") ? '<p class="hint"><b>Check the email:</b> this template names their club, and no club is filled in for them.</p>' : ""}
-    ${c.noMailing ? `<p class="hint"><b>Note:</b> ${NO_MAILING}</p>` : ""}
     <p class="hint">"It's sent" puts it in the build-up, and the ball is theirs for a week.</p>
     <p class="wrong" role="alert" hidden></p>
     <button class="btn">It's sent</button>
