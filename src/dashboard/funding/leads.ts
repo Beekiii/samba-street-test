@@ -4,8 +4,25 @@
 // Check it with: node --test src/dashboard/funding/leads.test.ts
 import {
   addDays, days, friday, isLocked, ROUTES,
-  type Contact, type Funding, type Outcome, type Person, type Route, type Stage, type Template, type Touch, type Turn,
+  type Club, type Contact, type Funding, type Outcome, type Person, type Route, type Stage, type Template, type Touch, type Turn,
 } from "./numbers.ts";
+
+// ---------- The clubs they sponsor, and where to start ----------
+
+/** The clubs a business sponsors. Older data has one `club`. */
+export const clubsOf = (c: Contact): string[] =>
+  c.clubs?.length ? c.clubs : c.club?.trim() ? [c.club.trim()] : [];
+
+/** "Club A", "Club A and Club B", "Club A, Club B and Club C". */
+export const and = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0] ?? "");
+
+export const PRIORITIES = { 1: "Start here", 2: "Next", 3: "Later" } as const;
+export type Priority = keyof typeof PRIORITIES;
+/** Without a priority, in the middle. */
+export const priorityOf = (c: Contact): Priority => c.priority ?? 2;
+
+/** The club's card, by name. */
+export const clubOf = (f: Funding, name: string) => f.clubs?.find((k) => k.name.toLowerCase() === name.trim().toLowerCase());
 
 /** A club or business on the sponsors side. The captain has their own steps on the Funding tab. */
 export const isSponsor = (c: Contact) => ROUTES[c.route].side === "sponsors" && !c.captain;
@@ -59,8 +76,12 @@ export function groupOf(c: Contact, now: string): Group {
   return c.due <= friday(now) ? "week" : "later";
 }
 
-/** Who already sponsors a club comes first: that's who to ask first. */
-const clubFirst = (a: Contact, b: Contact) => Number(!a.club) - Number(!b.club) || a.name.localeCompare(b.name);
+/**
+ * Who to ask first: the priority, then who sponsors the most clubs. Otherwise the order they came
+ * in, so a list keeps its own order.
+ */
+const askFirst = (a: Contact, b: Contact) =>
+  priorityOf(a) - priorityOf(b) || clubsOf(b).length - clubsOf(a).length;
 
 /** Oldest first: the latest date, then the longest wait. */
 const byDue = (a: Contact, b: Contact) => (a.due ?? "").localeCompare(b.due ?? "") || (a.since ?? "").localeCompare(b.since ?? "");
@@ -73,7 +94,7 @@ export function grouped(list: Contact[], now: string) {
   groups.theirs.sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"));
   const latest = (c: Contact) => c.log?.[0]?.date ?? c.since ?? "";
   for (const g of ["signed", "no"] as const) groups[g].sort((a, b) => latest(b).localeCompare(latest(a)));
-  groups.bench.sort(clubFirst);
+  groups.bench.sort(askFirst);
   return groups;
 }
 
@@ -91,9 +112,16 @@ export function lineup(f: Funding, now: string, skipped: string[] = []) {
   return { done, todo };
 }
 
-/** The ones to call next when the line-up is empty: whoever sponsors a club first. */
+/** The ones to call next when the line-up is empty: the priority first, then who sponsors the most clubs. */
 export const nextUp = (f: Funding, count: number) =>
-  sponsorsOf(f).filter((c) => c.stage === 0 && !c.turn && !isLocked(f, c)).sort(clubFirst).slice(0, count);
+  sponsorsOf(f).filter((c) => c.stage === 0 && !c.turn && !isLocked(f, c)).sort(askFirst).slice(0, count);
+
+/** The bench in three: start here, next, later. */
+export function byPriority(list: Contact[]) {
+  const parts: Record<Priority, Contact[]> = { 1: [], 2: [], 3: [] };
+  for (const c of list) parts[priorityOf(c)].push(c);
+  return parts;
+}
 
 // ---------- After a call, an email or a meeting ----------
 
@@ -168,75 +196,164 @@ export const firstName = (p?: Person) => p?.name.trim().split(/\s+/)[0] ?? "";
 
 /** The template with {person}, {name} and {club} filled in. */
 export const fill = (text: string, c: Contact, person?: Person) =>
-  text.replace(/\{person\}/g, firstName(person ?? c.people?.[0])).replace(/\{name\}/g, c.name).replace(/\{club\}/g, c.club ?? "");
+  text.replace(/\{person\}/g, firstName(person ?? c.people?.[0])).replace(/\{name\}/g, c.name).replace(/\{club\}/g, and(clubsOf(c)));
 
 export const mailto = (to: string, subject: string, body: string) =>
   `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
 // ---------- Pasting a list ----------
 
-export type Row = { name: string; route: Route; club: string; place: string; website: string; person: Person | null };
+export type Row = {
+  name: string; route: Route; clubs: string[]; place: string; website: string; person: Person | null;
+  priority?: Priority; level: string;
+};
+export type ClubRow = Omit<Club, "id">;
 
-const COLUMNS = ["name", "type", "club", "person", "role", "email", "phone", "place", "website"] as const;
+const COLUMNS = ["name", "type", "club", "person", "role", "email", "phone", "place", "website", "priority", "level"] as const;
 type Column = (typeof COLUMNS)[number];
 /** Without a header row, the columns are in this order. */
 const ORDER: Column[] = ["name", "type", "club", "person", "email", "phone", "place", "website"];
 const HEADERS: Record<Column, string[]> = {
   name: ["name", "naam", "business", "company", "bedrijf", "bedrijfsnaam", "organisation", "organization"],
   type: ["type", "soort", "kind", "club or business"],
-  club: ["club", "sponsors", "sponsor of", "sponsort", "vereniging", "club they sponsor"],
+  club: ["club", "clubs", "sponsors", "sponsor of", "sponsort", "vereniging", "club they sponsor", "clubs they sponsor", "sponsors these clubs"],
   person: ["person", "contact", "contact person", "contactpersoon", "who"],
   role: ["role", "functie", "job"],
   email: ["email", "e-mail", "mail", "email address"],
   phone: ["phone", "telephone", "tel", "telefoon", "telefoonnummer", "mobile", "mobiel"],
   place: ["place", "plaats", "city", "town", "stad", "woonplaats"],
   website: ["website", "site", "web", "url"],
+  priority: ["priority", "prioriteit"],
+  level: ["sponsor level", "level", "sponsorship", "package", "pakket"],
 };
-const header = (cell: string) => COLUMNS.find((col) => HEADERS[col].includes(cell.trim().toLowerCase().replace(/[:*]$/, ""))) ?? null;
+/** "Teams (Aug 2025):" is "teams". */
+const plain = (cell: string) => cell.trim().toLowerCase().replace(/[:*]$/, "").replace(/\s*\(.*\)$/, "");
+const header = (cell: string) => COLUMNS.find((col) => HEADERS[col].includes(plain(cell))) ?? null;
+
+/** The columns of a list of clubs, with Club and Town and no business name. */
+const CLUB_HEADERS: Record<keyof ClubRow, string[]> = {
+  name: ["club", "vereniging"],
+  town: ["town", "place", "plaats", "city"],
+  teams: ["teams"],
+  email: HEADERS.email,
+  phone: HEADERS.phone,
+  contact: ["sponsor contact", "contact", "contact person", "contactpersoon"],
+  website: ["website or source", "website", "site", "url"],
+  size: ["other size info", "size", "members"],
+  priority: ["priority", "prioriteit"],
+  notes: ["notes", "note", "opmerkingen"],
+};
 
 const CLUB = /^(s\.?v\.?|v\.?v\.?|r\.?k\.?s?v\.?v?\.?|a\.?v\.?v\.?|h\.?s\.?v\.?|f\.?c\.?|s\.?c\.?)\s/i;
-const routeOf = (type: string, name: string): Route =>
-  /club|vereniging/i.test(type) ? "clubs" : /business|bedrijf|company/i.test(type) ? "business" : CLUB.test(name) ? "clubs" : "business";
+/** Someone who sponsors clubs is a business. */
+const routeOf = (type: string, name: string, clubs: string[]): Route =>
+  /club|vereniging/i.test(type) ? "clubs" : /business|bedrijf|company/i.test(type) || clubs.length ? "business" : CLUB.test(name) ? "clubs" : "business";
+
+/** "1 - Start here", "start", "Backup", "3": the priority, or nothing. */
+export function readPriority(text: string): Priority | undefined {
+  const t = text.trim().toLowerCase();
+  const n = /^([123])\b/.exec(t)?.[1];
+  if (n) return Number(n) as Priority;
+  if (/start|first|1st|eerst/.test(t)) return 1;
+  if (/next|backup|volgende/.test(t)) return 2;
+  if (/later/.test(t)) return 3;
+  return undefined;
+}
+
+/** The same website, however it's written: "https://www.x.nl/" is "x.nl". */
+export const siteOf = (url = "") => url.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
 
 /**
  * Rows copied from a spreadsheet: tabs between the cells, or else semicolons or commas. A first
- * row with column names decides the order. Names that are already there are skipped.
+ * row with column names decides the order. Names and websites that are already there are skipped.
+ * A list with Club and Town but no business name is a list of clubs: those become club cards.
  */
-export function parseList(text: string, existing: string[]) {
+export function parseList(text: string, existing: Contact[]) {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   const sep = lines.some((l) => l.includes("\t")) ? "\t" : lines.some((l) => l.includes(";")) ? ";" : ",";
   const cells = lines.map((l) => l.split(sep).map((c) => c.trim().replace(/^"(.*)"$/, "$1")));
   const named = cells[0]?.map(header) ?? [];
-  const hasHeader = named.includes("name") && named.filter(Boolean).length >= 2;
-  const columns = hasHeader ? named : ORDER;
-  const seen = new Set(existing.map((n) => n.trim().toLowerCase()));
   const rows: Row[] = [];
   const skipped: string[] = [];
+  if (!named.includes("name") && named.includes("club") && named.includes("place")) return { rows, skipped, clubs: clubRows(cells) };
+
+  const hasHeader = named.includes("name") && named.filter(Boolean).length >= 2;
+  const columns = hasHeader ? named : ORDER;
+  const seen = new Set(existing.map((c) => c.name.trim().toLowerCase()));
+  const sites = new Set(existing.map((c) => siteOf(c.website)).filter(Boolean));
   for (const line of hasHeader ? cells.slice(1) : cells) {
     const get = (col: Column) => line[columns.indexOf(col)] ?? "";
     const name = get("name");
     if (!name) continue;
-    if (seen.has(name.toLowerCase())) {
+    const site = siteOf(get("website"));
+    if (seen.has(name.toLowerCase()) || (site && sites.has(site))) {
       skipped.push(name);
       continue;
     }
     seen.add(name.toLowerCase());
+    if (site) sites.add(site);
     const person: Person = { name: get("person") };
     for (const col of ["role", "phone", "email"] as const) if (get(col)) person[col] = get(col);
+    // Several clubs in one cell, with commas between them (in a list with tabs or semicolons).
+    const clubs = get("club").split(sep === "," ? /\s*\/\s*/ : /\s*[,/]\s*/).map((c) => c.trim()).filter(Boolean);
+    const priority = readPriority(get("priority"));
     rows.push({
-      name, route: routeOf(get("type"), name), club: get("club"), place: get("place"), website: get("website"),
+      name, route: routeOf(get("type"), name, clubs), clubs, place: get("place"), website: get("website"),
       person: person.name || person.phone || person.email ? person : null,
+      ...(priority && { priority }), level: get("level"),
     });
   }
-  return { rows, skipped };
+  return { rows, skipped, clubs: [] as ClubRow[] };
 }
 
-/** A pasted row as a shirt on the bench. */
-export const fromRow = (r: Row, id: string, now: string): Contact => ({
+function clubRows(cells: string[][]): ClubRow[] {
+  const at = (key: keyof ClubRow) => cells[0].findIndex((cell) => CLUB_HEADERS[key].includes(plain(cell)));
+  const index = Object.fromEntries((Object.keys(CLUB_HEADERS) as (keyof ClubRow)[]).map((k) => [k, at(k)])) as Record<keyof ClubRow, number>;
+  return cells.slice(1).flatMap((line) => {
+    const get = (k: keyof ClubRow) => (index[k] < 0 ? "" : line[index[k]] ?? "").trim();
+    if (!get("name")) return [];
+    let notes = get("notes");
+    let contact = get("contact");
+    // "Sponsor contact: Anna de Vries." in the notes is who to talk to.
+    const said = /sponsor contact:\s*([^.]+)\.\s*/i.exec(notes);
+    if (!contact && said) {
+      contact = said[1].trim();
+      notes = notes.replace(said[0], "").trim();
+    }
+    const club: ClubRow = { name: get("name"), town: get("town") };
+    const teams = Number.parseInt(get("teams"), 10);
+    if (teams) club.teams = teams;
+    for (const [k, v] of [["email", get("email")], ["phone", get("phone")], ["contact", contact], ["website", get("website")], ["size", get("size")], ["priority", get("priority")], ["notes", notes]] as const) {
+      if (v) club[k] = v;
+    }
+    return [club];
+  });
+}
+
+/** Club cards from a list: a club that's already there is filled in again, the rest are added. */
+export function mergeClubs(list: Club[], rows: ClubRow[], newId: () => string) {
+  const out = [...list];
+  let added = 0, updated = 0;
+  for (const r of rows) {
+    const i = out.findIndex((k) => k.name.toLowerCase() === r.name.toLowerCase());
+    if (i >= 0) {
+      out[i] = { ...out[i], ...r };
+      updated++;
+    } else {
+      out.push({ id: newId(), ...r });
+      added++;
+    }
+  }
+  return { list: out, added, updated };
+}
+
+/** A pasted row as a shirt on the bench. `source` is where the list came from. */
+export const fromRow = (r: Row, id: string, now: string, source = ""): Contact => ({
   id, name: r.name, route: r.route, stage: 0, turn: null, next: "", due: null, since: now, notes: "", history: [],
-  ...(r.club && { club: r.club }), ...(r.place && { place: r.place }), ...(r.website && { website: r.website }),
+  ...(r.clubs.length && { clubs: r.clubs }), ...(r.priority && { priority: r.priority }), ...(r.level && { level: r.level }),
+  ...(r.place && { place: r.place }), ...(r.website && { website: r.website }),
   ...(r.person && { people: [r.person] }),
-  log: [{ date: now, kind: "note", text: "Pasted in from a list" }],
+  log: [{ date: now, kind: "note", text: source.trim() ? `From: ${source.trim()}` : "Pasted in from a list" }],
 });
 
 // ---------- What works ----------
@@ -280,7 +397,11 @@ export function stats(f: Funding, now: string, templates: Template[] = f.templat
     who: [
       row("Businesses", all.filter((c) => c.route === "business")),
       row("Clubs", all.filter((c) => c.route === "clubs")),
-      row("Already sponsor a club", all.filter((c) => c.club)),
+      row("Already sponsor a club", all.filter((c) => clubsOf(c).length)),
+      // Whether starting here works better: only once there are priorities.
+      ...(all.some((c) => c.priority)
+        ? ([1, 2, 3] as Priority[]).map((p) => row(PRIORITIES[p], all.filter((c) => priorityOf(c) === p)))
+        : []),
     ],
     week,
     weekCalls: week.reduce((n, d) => n + d.calls, 0),
@@ -292,8 +413,25 @@ export type Stats = ReturnType<typeof stats>;
 /** The clubs that are sponsored, with how many sponsors each, most first. */
 export function clubs(list: Contact[]) {
   const count = new Map<string, number>();
-  for (const c of list) if (c.club?.trim()) count.set(c.club.trim(), (count.get(c.club.trim()) ?? 0) + 1);
+  for (const c of list) for (const k of clubsOf(c)) count.set(k, (count.get(k) ?? 0) + 1);
   return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/** Does this business sponsor that club? */
+export const sponsors = (c: Contact, club: string) => clubsOf(c).some((k) => k.toLowerCase() === club.trim().toLowerCase());
+
+/** Every club, with a card or only named by a sponsor: their sponsors and how many were contacted. */
+export function clubTable(f: Funding) {
+  const all = sponsorsOf(f);
+  const names = new Map<string, string>();
+  for (const k of f.clubs ?? []) names.set(k.name.toLowerCase(), k.name);
+  for (const c of all) for (const k of clubsOf(c)) if (!names.has(k.toLowerCase())) names.set(k.toLowerCase(), k);
+  return [...names.values()]
+    .map((name) => {
+      const list = all.filter((c) => sponsors(c, name));
+      return { name, card: clubOf(f, name), sponsors: list, contacted: list.filter(isContacted).length };
+    })
+    .sort((a, b) => b.sponsors.length - a.sponsors.length || a.name.localeCompare(b.name));
 }
 
 /** How long ago, for the timeline: negative is the past. */

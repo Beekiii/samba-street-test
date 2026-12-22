@@ -1,10 +1,11 @@
 // The Sponsors tab: today's line-up with one call at a time, everyone grouped by when, what
 // works, and the cards to fill in. It only shows; the logic is in leads.ts, the clicks in page.ts.
 import { choice, closeLink, field, link, links, title, when, type Answers } from "./cards";
-import { dayName, eur, formatDate, isLocked, isRegistered, STAGES, type Contact, type Funding, type Person, type Template } from "./numbers";
+import { dayName, eur, formatDate, isLocked, isRegistered, STAGES, type Club, type Contact, type Funding, type Person, type Template } from "./numbers";
 import {
-  clubs, fill, GROUPS, groupOf, grouped, KINDS, nextUp, offset, OUTCOMES, outcomesFor, parseList, sponsorsOf, workday,
-  type Group, type Kind, type Stats,
+  byPriority, clubOf, clubs, clubsOf, clubTable, fill, isContacted, GROUPS, groupOf, grouped, KINDS, nextUp, offset, OUTCOMES, outcomesFor, parseList,
+  PRIORITIES, sponsors, sponsorsOf, workday,
+  type Group, type Kind, type Priority, type Stats,
 } from "./leads";
 import { esc } from "./pitch";
 
@@ -19,6 +20,8 @@ export type CrmView = {
   search: string;
   /** Groups that were opened or closed by hand. */
   open: Partial<Record<Group, boolean>>;
+  /** The same for start here, next and later on the bench. */
+  prio: Partial<Record<Priority, boolean>>;
   /** Skipped for now: to the back of the line-up, until the page reloads. */
   skipped: string[];
   /** The one in the middle of the line-up. */
@@ -28,7 +31,25 @@ export type CrmView = {
 // ---------- Small parts ----------
 
 const phoneLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
-const who = (p?: Person) => (p?.name ? `${esc(p.name)}${p.role ? `, ${esc(p.role.toLowerCase())}` : ""}` : "");
+const who = (p?: Person) => (p?.name ? `${esc(p.name)}${p.role ? `, ${esc(p.role.toLowerCase())}` : ""}` : p?.phone ? "General number" : "");
+/** Someone with a name: without one, it's a general number or address. */
+const namedOf = (c: Contact) => c.people?.find((p) => p.name.trim());
+export const siteLink = (w: string) => (/^https?:\/\//i.test(w) ? w : `https://${w}`);
+const siteText = (w: string) => w.replace(/^https?:\/\//i, "").replace(/^www\./, "").replace(/\/.*$/, "");
+/** Their place, or else the town of the first club they sponsor: most sponsor close to home. */
+const townOf = (f: Funding, c: Contact) => c.place || (clubOf(f, clubsOf(c)[0] ?? "")?.town ?? "").replace(/\s*\(.*\)$/, "");
+const searchLink = (f: Funding, c: Contact) =>
+  `https://www.google.com/search?q=${encodeURIComponent([c.name, townOf(f, c)].filter(Boolean).join(" "))}`;
+/** "Sponsors Club A (Town), Club B": each club opens its card. */
+function clubLine(f: Funding, c: Contact) {
+  const list = clubsOf(c);
+  if (!list.length) return "";
+  const one = (name: string) => {
+    const town = clubOf(f, name)?.town;
+    return `<button type="button" data-club="${esc(name)}">${esc(name)}</button>${town ? ` <span class="muted">(${esc(town.replace(/\s*\((.*)\)$/, ", $1"))})</span>` : ""}`;
+  };
+  return `<p class="club">Sponsors ${list.map(one).join(", ")}${c.level ? ` <span class="lvl">· ${esc(c.level)}</span>` : ""}</p>`;
+}
 const firstPhone = (c: Contact) => c.people?.find((p) => p.phone)?.phone ?? "";
 const typeOf = (c: Contact) => (c.route === "clubs" ? "Club" : "Business");
 /** "today", "tomorrow", "Friday", "19 January": for in the middle of a sentence. */
@@ -110,13 +131,17 @@ export function focus(f: Funding, c: Contact, a: Answers, l: { done: Contact[]; 
   const at = l.done.length + l.todo.indexOf(c) + 1;
   const total = l.done.length + l.todo.length;
   const phone = firstPhone(c);
-  const person = c.people?.find((p) => p.phone === phone) ?? c.people?.[0];
+  const named = namedOf(c);
+  const person = c.people?.find((p) => p.phone === phone && p.name.trim()) ?? named ?? c.people?.find((p) => p.phone === phone);
   const others = (c.people ?? []).filter((p) => p !== person);
+  const site = c.website ? `<a href="${esc(siteLink(c.website))}" target="_blank" rel="noopener">${esc(siteText(c.website))}</a>` : "";
   return `<div class="who">
       <p class="muted">Number ${at} of ${total}${c.due && c.due < now ? ` · ${lowerDay(c.due, now)}` : ""}</p>
       <h2 class="lead"><button type="button" data-lead="${c.id}" title="People and details">${esc(c.name)}</button></h2>
-      <p class="sub">${[who(person), esc(c.place ?? ""), c.route === "clubs" ? "Club" : ""].filter(Boolean).join(" · ") || `<button type="button" data-lead="${c.id}">Add who to talk to</button>`}</p>
-      ${c.club ? `<p class="club">Sponsors <b>${esc(c.club)}</b></p>` : ""}
+      <p class="sub">${[named && who(person), esc(c.place ?? ""), c.route === "clubs" ? "Club" : "", site].filter(Boolean).join(" · ")}</p>
+      ${clubLine(f, c)}
+      ${named ? "" : `<div class="find"><p><b>Nobody known yet.</b> Ask for whoever does the sponsoring, and write their name down below.</p>
+        <p>${c.website ? `<a href="${esc(siteLink(c.website))}" target="_blank" rel="noopener">Their website</a> · ` : ""}<a href="${esc(searchLink(f, c))}" target="_blank" rel="noopener">Search for them</a> · <button type="button" data-lead="${c.id}">Add someone</button></p></div>`}
       ${phone ? `<p class="tel"><a href="${phoneLink(phone)}">${esc(phone)}</a></p>` : `<p class="nophone">No phone number yet. <button type="button" data-lead="${c.id}">Add one</button></p>`}
       <p class="acts">${phone ? `<a class="btn" href="${phoneLink(phone)}">Call</a>` : ""}<button type="button" class="btn-line" data-do="email" data-id="${c.id}">Email</button><button type="button" class="btn-line" data-do="skip">Skip for now</button></p>
       ${others.length ? `<ul class="others">${others.map((p) => `<li>${who(p)}${p.phone ? ` · <a href="${phoneLink(p.phone)}">${esc(p.phone)}</a>` : ""}${p.email ? ` · ${esc(p.email)}` : ""}</li>`).join("")}</ul>` : ""}
@@ -129,12 +154,21 @@ export function focus(f: Funding, c: Contact, a: Answers, l: { done: Contact[]; 
 
 // ---------- After a call ----------
 
-export const outcomeAnswers = (kind: Kind = "call"): Answers => ({ kind, outcome: "", note: "", next: "", due: "" });
+export const outcomeAnswers = (kind: Kind = "call"): Answers => ({ kind, outcome: "", note: "", next: "", due: "", wname: "", wrole: "", wphone: "", wemail: "" });
+
+/** The person from "Who's the right person?", if anything was filled in. */
+export function heardOf(a: Answers): Person | null {
+  const p: Person = { name: (a.wname ?? "").trim() };
+  for (const k of ["role", "phone", "email"] as const) if (a[`w${k}`]?.trim()) p[k] = a[`w${k}`].trim();
+  return p.name || p.phone || p.email ? p : null;
+}
 
 function outcomeFields(c: Contact, a: Answers, now: string, inDialog: boolean) {
   const outcome = a.outcome as keyof typeof OUTCOMES | "";
   const result = outcome ? OUTCOMES[outcome] : null;
   const theirs = result?.turn === "them";
+  const ask = outcome && outcome !== "none" && !namedOf(c);
+  const input = (k: string, label: string, more = "") => `<input name="w${k}" value="${esc(a[`w${k}`] ?? "")}" placeholder="${label}" aria-label="${label}" autocomplete="off" ${more}>`;
   return `${inDialog ? `<div class="head"><p class="label">${esc(c.name)}</p><h2>How did it go?</h2></div>` : "<h2>How did it go?</h2>"}
     ${choice("kind", "How?", (["call", "email", "meeting"] as Kind[]).map((k) => [k, KINDS[k]]), a.kind)}
     ${choice("outcome", "What happened?", outcomesFor(a.kind as Kind).map((o) => [o, OUTCOMES[o].label]), a.outcome, "outcomes")}
@@ -142,7 +176,8 @@ function outcomeFields(c: Contact, a: Answers, now: string, inDialog: boolean) {
       ${field("note", "What did they say?", a.note, `placeholder="${outcome === "none" ? "Voicemail" : "In a few words"}"`)}
       ${outcome === "yes" ? '<p class="hint">Saving opens their shirt on the Funding tab, to fill in what they give.</p>'
         : outcome === "no" ? '<p class="hint">Their shirt goes to "Said no".</p>'
-        : `${field("next", theirs ? "What are they doing?" : "What's the next step?", a.next)}
+        : `${ask ? `<fieldset class="people"><legend>Who's the right person? If you heard a name</legend><div class="person">${input("name", "Name")}${input("role", "Role")}${input("phone", "Phone", 'inputmode="tel"')}${input("email", "Email", 'type="email"')}</div></fieldset>` : ""}
+           ${field("next", theirs ? "What are they doing?" : "What's the next step?", a.next)}
            ${theirs
              ? when("due", "No answer? Then the ball rolls back on", a.due, [["In a week", addDaysTo(now, 7)], ["In two weeks", addDaysTo(now, 14)]])
              : when("due", "When?", a.due, [["Today", now], [workday(now) === addDaysTo(now, 1) ? "Tomorrow" : "Monday", workday(now)], ["In a week", addDaysTo(now, 7)]])}`}` : ""}
@@ -170,21 +205,22 @@ function strip(c: Contact, now: string) {
 }
 
 function row(c: Contact, now: string, group: Group) {
-  const person = c.people?.[0]?.name;
-  const small = [c.club && `Sponsors ${esc(c.club)}`, person && esc(person), !person && !c.club && esc(c.place ?? "")].filter(Boolean).join(" · ");
+  const person = namedOf(c)?.name;
+  const list = clubsOf(c);
+  const small = [list.length && `Sponsors ${esc(list.join(", "))}`, person && esc(person), !person && !list.length && esc(c.place ?? "")].filter(Boolean).join(" · ");
   const canLineUp = ["bench", "week", "later", "theirs"].includes(group);
   return `<div class="rc"><button type="button" class="nm" data-lead="${c.id}"><b>${esc(c.name)}</b><small>${small || typeOf(c)}</small></button>
     <div>${bar(c)}</div>${strip(c, now)}
-    <div class="nx"><span>${esc(c.next)}</span><small>${dueText(c, now) || (c.stage === 4 ? esc(c.log?.find((t) => t.kind !== "note")?.text ?? "") : c.stage === "out" ? esc(c.log?.[0]?.text ?? "") : c.place ? esc(c.place) : "")}</small></div>
+    <div class="nx"><span>${esc(c.next)}</span><small>${dueText(c, now) || (c.stage === 4 ? esc(c.log?.find((t) => t.kind !== "note")?.text ?? "") : c.stage === "out" ? esc(c.log?.[0]?.text ?? "") : esc(c.place || c.level || ""))}</small></div>
     <div class="go">${canLineUp ? `<button type="button" data-lineup="${c.id}" title="Put in today's line-up">Line up</button>` : ""}</div></div>`;
 }
 
 const matches = (c: Contact, v: CrmView) => {
   if (v.filter && c.route !== v.filter) return false;
-  if (v.club === "*" ? !c.club : v.club && c.club?.trim() !== v.club) return false;
+  if (v.club === "*" ? !clubsOf(c).length : v.club && !sponsors(c, v.club)) return false;
   const q = v.search.trim().toLowerCase();
   if (!q) return true;
-  return [c.name, c.club, c.place, c.notes, ...(c.people ?? []).flatMap((p) => [p.name, p.email, p.phone])].some((t) => t?.toLowerCase().includes(q));
+  return [c.name, ...clubsOf(c), c.level, c.place, c.website, c.notes, ...(c.people ?? []).flatMap((p) => [p.name, p.email, p.phone])].some((t) => t?.toLowerCase().includes(q));
 };
 
 export function found(f: Funding, now: string, v: CrmView) {
@@ -193,13 +229,24 @@ export function found(f: Funding, now: string, v: CrmView) {
   const groups = grouped(list, now);
   const searching = !!v.search.trim();
   const axis = `<div class="axis"><span></span><span></span><div class="ax">${[-28, -14, 0, 14].map((n) => `<span style="left:${x(n)}">${n === 0 ? "<b>Today</b>" : short(addDaysTo(now, n))}</span>`).join("")}</div><span></span><span></span></div>`;
+  const teaser = (items: Contact[], attr: string) =>
+    `<p class="more">${items.slice(0, 3).map((c) => esc(c.name)).join(" · ")}${items.length > 3 ? ` and ${items.length - 3} more` : ""}<button type="button" class="btn-line" ${attr} aria-expanded="false">Show them</button></p>`;
+  // With priorities, the bench is open, in three: only "Start here" shows everyone.
+  const split = groups.bench.some((c) => c.priority);
+  const bench = (items: Contact[]) => {
+    const parts = byPriority(items);
+    return ([1, 2, 3] as Priority[]).filter((p) => parts[p].length).map((p) => {
+      const open = searching || (v.prio[p] ?? p === 1);
+      return `<div class="pg"><h4><button type="button" data-prio="${p}" aria-expanded="${open}">${PRIORITIES[p]} <span>${parts[p].length}</span></button></h4>
+        ${open ? parts[p].map((c) => row(c, now, "bench")).join("") : teaser(parts[p], `data-prio="${p}"`)}</div>`;
+    }).join("");
+  };
   const sections = (Object.keys(GROUPS) as Group[]).filter((g) => groups[g].length).map((g) => {
-    const open = searching || (v.open[g] ?? g !== "bench");
+    const open = searching || (v.open[g] ?? (g !== "bench" || split));
     const items = groups[g];
-    const closed = g === "bench" && !open
-      ? `<p class="more">${items.slice(0, 3).map((c) => esc(c.name)).join(" · ")}${items.length > 3 ? ` and ${items.length - 3} more` : ""}<button type="button" class="btn-line" data-group="bench" aria-expanded="false">Show them</button></p>` : "";
+    const closed = g === "bench" && !open ? teaser(items, 'data-group="bench"') : "";
     return `<div class="g"><h3><button type="button" data-group="${g}" aria-expanded="${open}">${GROUPS[g]} <span>${items.length}</span></button></h3>
-      ${open ? items.map((c) => row(c, now, g)).join("") : closed}</div>`;
+      ${open ? (g === "bench" && split ? bench(items) : items.map((c) => row(c, now, g)).join("")) : closed}</div>`;
   });
   return axis + sections.join("");
 }
@@ -231,7 +278,20 @@ function aside(s: Stats, f: Funding) {
     <div class="fn">${s.funnel.map((r) => `<p><span>${r.name}</span><span>${r.count}</span></p><div><i style="width:${(r.count / first) * 100}%"></i></div>`).join("")}</div>
     ${s.emails.length ? `<table class="wt"><tr><th>First email</th><th>Sent</th><th>Answered</th></tr>${s.emails.map((e) => `<tr><td>${esc(e.name)}</td><td>${e.sent}</td><td>${e.answered}</td></tr>`).join("")}</table>` : ""}
     <table class="wt"><tr><th>Who</th><th>Asked</th><th>Signed</th></tr>${s.who.map((w) => `<tr><td>${w.name}</td><td>${w.asked}</td><td>${w.signed}</td></tr>`).join("")}</table>
+    ${clubList(f)}
     <p class="tpl"><button type="button" class="btn-line" data-do="templates">Email templates${templates ? ` (${templates})` : ""}</button></p>`;
+}
+
+/** The clubs whose sponsors we ask, most sponsors first. */
+function clubList(f: Funding) {
+  const all = clubTable(f);
+  if (!f.clubs?.length && !all.length) return "";
+  const item = (k: (typeof all)[number]) =>
+    `<li><button type="button" data-club="${esc(k.name)}"><b>${esc(k.name)}</b><span>${k.sponsors.length ? `${k.contacted} of ${k.sponsors.length}` : "No sponsors yet"}</span></button></li>`;
+  const SHOWN = 8;
+  return `<h3>Clubs</h3><p class="cl-key">Their sponsors, contacted of all</p>
+    <ul class="cl">${all.slice(0, SHOWN).map(item).join("")}</ul>
+    ${all.length > SHOWN ? `<details class="cl-all"><summary>And ${all.length - SHOWN} more clubs</summary><ul class="cl">${all.slice(SHOWN).map(item).join("")}</ul></details>` : ""}`;
 }
 
 // ---------- The cards on top of the page ----------
@@ -240,7 +300,7 @@ export function sponsorAnswers(c: Contact | null): Answers {
   const people = c?.people?.length ? c.people : [{ name: "" }];
   const a: Answers = {
     name: c?.name ?? "", route: c?.route === "clubs" ? "clubs" : "business", place: c?.place ?? "", website: c?.website ?? "",
-    club: c?.club ?? "", notes: c?.notes ?? "", people: String(people.length),
+    clubs: c ? clubsOf(c).join(", ") : "", level: c?.level ?? "", priority: c?.priority ? String(c.priority) : "", notes: c?.notes ?? "", people: String(people.length),
   };
   people.forEach((p, i) => Object.assign(a, { [`p${i}name`]: p.name, [`p${i}role`]: p.role ?? "", [`p${i}phone`]: p.phone ?? "", [`p${i}email`]: p.email ?? "" }));
   return a;
@@ -256,7 +316,7 @@ export function peopleOf(a: Answers): Person[] {
 }
 
 export function sponsorCard(f: Funding, c: Contact | null, a: Answers, now: string) {
-  const known = [...new Set([...f.contacts.filter((x) => x.route === "clubs" || x.route === "parents").map((x) => x.name), ...clubs(sponsorsOf(f)).map(([n]) => n)])].sort();
+  const known = [...new Set([...(f.clubs ?? []).map((k) => k.name), ...f.contacts.filter((x) => x.route === "clubs" || x.route === "parents").map((x) => x.name), ...clubs(sponsorsOf(f)).map(([n]) => n)])].sort();
   const person = (i: number) => {
     const input = (k: string, label: string, more = "") => `<input name="p${i}${k}" value="${esc(a[`p${i}${k}`] ?? "")}" placeholder="${label}" aria-label="${label}" autocomplete="off" ${more}>`;
     return `<div class="person">${input("name", "Name")}${input("role", "Role")}${input("phone", "Phone", 'inputmode="tel"')}${input("email", "Email", 'type="email"')}</div>`;
@@ -267,9 +327,11 @@ export function sponsorCard(f: Funding, c: Contact | null, a: Answers, now: stri
   return `<form class="card wide-card" data-form="sponsor" novalidate>
     ${title(label, a.name, c ? "" : "Name of the club or business")}
     ${choice("route", "Who are they?", [["business", "A business"], ["clubs", "A club"]], a.route)}
-    ${a.route === "business" ? `${field("club", "Which club do they sponsor?", a.club, 'list="crm-clubs" placeholder="None, or not known yet"')}<datalist id="crm-clubs">${known.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>` : ""}
+    ${a.route === "business" ? `<div class="pair">${field("clubs", "Which clubs do they sponsor?", a.clubs, 'list="crm-clubs" placeholder="Commas between them"')}${field("level", "As what?", a.level, 'placeholder="Main sponsor"')}</div><datalist id="crm-clubs">${known.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+      ${c ? clubLine(f, c) : ""}` : ""}
+    ${choice("priority", "When to ask them", [["1", PRIORITIES[1]], ["2", PRIORITIES[2]], ["3", PRIORITIES[3]]], a.priority || "2")}
     <div class="pair">${field("place", "Place", a.place)}${field("website", "Website", a.website, 'placeholder="example.nl"')}</div>
-    <fieldset class="people"><legend>Who to talk to</legend>${Array.from({ length: Number(a.people) || 1 }, (_, i) => person(i)).join("")}
+    <fieldset class="people"><legend>Who to talk to <small>A phone or email without a name is their general one.</small></legend>${Array.from({ length: Number(a.people) || 1 }, (_, i) => person(i)).join("")}
       <button type="button" class="add" data-do="person-add">+ Someone else</button></fieldset>
     <label class="field"><span>Notes</span><textarea name="notes" rows="2">${esc(a.notes)}</textarea></label>
     <p class="wrong" role="alert" hidden></p>
@@ -298,7 +360,7 @@ export function emailCard(f: Funding, c: Contact, a: Answers) {
     <label class="field"><span>The email</span><textarea name="body" rows="10">${esc(a.body)}</textarea></label>
     <button type="button" class="btn line" data-do="mail">Open in your email</button>
     ${templates.length ? "" : '<p class="hint">Send the same email to many? Save it as a template: <button type="button" data-do="templates">Email templates</button>.</p>'}
-    ${!c.club && templates.find((t) => t.id === a.template)?.body.includes("{club}") ? '<p class="hint"><b>Check the email:</b> this template names their club, and no club is filled in for them.</p>' : ""}
+    ${!clubsOf(c).length && templates.find((t) => t.id === a.template)?.body.includes("{club}") ? '<p class="hint"><b>Check the email:</b> this template names their club, and no club is filled in for them.</p>' : ""}
     <p class="hint">"It's sent" puts it in the build-up, and the ball is theirs for a week.</p>
     <p class="wrong" role="alert" hidden></p>
     <button class="btn">It's sent</button>
@@ -307,22 +369,79 @@ export function emailCard(f: Funding, c: Contact, a: Answers) {
 }
 
 export function pastePreview(f: Funding, text: string) {
-  const { rows, skipped } = parseList(text, sponsorsOf(f).map((c) => c.name));
-  if (!rows.length && !skipped.length) return { count: 0, html: "Nothing to add yet." };
-  const names = rows.slice(0, 4).map((r) => `${esc(r.name)}${r.club ? ` (sponsors ${esc(r.club)})` : ""}`).join(", ");
-  const html = `${rows.length ? `${rows.length} new: ${names}${rows.length > 4 ? ` and ${rows.length - 4} more` : ""}.` : "Nothing new."}${skipped.length ? ` ${skipped.length} already on the list, so left out: ${skipped.slice(0, 3).map(esc).join(", ")}${skipped.length > 3 ? " …" : ""}.` : ""}`;
-  return { count: rows.length, html };
+  const { rows, skipped, clubs: clubRows } = parseList(text, sponsorsOf(f));
+  if (clubRows.length) {
+    const again = clubRows.filter((k) => clubOf(f, k.name)).length;
+    const names = clubRows.slice(0, 4).map((k) => `${esc(k.name)}${k.town ? ` (${esc(k.town)})` : ""}`).join(", ");
+    return {
+      count: clubRows.length,
+      button: `Save ${clubRows.length} ${clubRows.length === 1 ? "club" : "clubs"}`,
+      html: `A list of clubs: ${names}${clubRows.length > 4 ? ` and ${clubRows.length - 4} more` : ""}. ${again ? `${clubRows.length - again} new, ${again} already there and filled in again.` : "All new."} They come in as club cards, not in the line-up.`,
+    };
+  }
+  if (!rows.length && !skipped.length) return { count: 0, button: "Put them on the bench", html: "Nothing to add yet." };
+  const names = rows.slice(0, 3).map((r) => `${esc(r.name)}${r.clubs.length ? ` (sponsors ${esc(r.clubs.join(", "))})` : ""}`).join(", ");
+  const parts = ([1, 2, 3] as Priority[]).map((p) => [p, rows.filter((r) => r.priority === p).length] as const).filter(([, n]) => n);
+  const html = `${rows.length ? `${rows.length} new${parts.length ? ` (${parts.map(([p, n]) => `${n} ${PRIORITIES[p].toLowerCase()}`).join(", ")})` : ""}: ${names}${rows.length > 3 ? ` and ${rows.length - 3} more` : ""}.` : "Nothing new."}${skipped.length ? ` ${skipped.length} already on the list (same name or website), so left out: ${skipped.slice(0, 3).map(esc).join(", ")}${skipped.length > 3 ? " …" : ""}.` : ""}`;
+  return { count: rows.length, button: rows.length ? `Put ${rows.length} on the bench` : "Put them on the bench", html };
 }
 
 export function pasteCard(f: Funding, a: Answers) {
   const p = pastePreview(f, a.rows);
   return `<form class="card wide-card" data-form="paste" novalidate>
     <div class="head"><p class="label">On the bench</p><h2>Paste a list</h2></div>
-    <p>Copy the rows in a spreadsheet and paste them here. With a first row of column names (Name, Club, Contact person, Email, Phone, Place, Website) the order doesn't matter. Without one, it's: name, club or business, the club they sponsor, contact person, email, phone, place, website.</p>
+    <p>Choose the file, or copy the rows in a spreadsheet and paste them. With a first row of column names (Company, Sponsors these clubs, Priority, Sponsor level, Contact person, Email, Phone, Place, Website) the order doesn't matter. Without one: name, club or business, the clubs they sponsor, contact person, email, phone, place, website.</p>
+    <p>A list with Club and Town and no company becomes club cards.</p>
+    <label class="field file"><span>A file</span><input type="file" accept=".tsv,.csv,.txt,text/plain,text/csv,text/tab-separated-values" data-file></label>
     <label class="field"><span>The rows</span><textarea name="rows" rows="8" spellcheck="false" wrap="off">${esc(a.rows)}</textarea></label>
+    ${field("source", "Where is this list from?", a.source, 'placeholder="Sponsor pages of the clubs, December 2026"')}
     <p class="hint" data-preview>${p.html}</p>
     <p class="wrong" role="alert" hidden></p>
-    <button class="btn" data-count>${p.count ? `Put ${p.count} on the bench` : "Put them on the bench"}</button>${links(closeLink)}
+    <button class="btn" data-count>${p.button}</button>${links(closeLink)}
+  </form>`;
+}
+
+// ---------- A club ----------
+
+export const clubAnswers = (k: Club | undefined, name: string): Answers => ({
+  name: k?.name ?? name, town: k?.town ?? "", teams: k?.teams ? String(k.teams) : "", email: k?.email ?? "", phone: k?.phone ?? "",
+  contact: k?.contact ?? "", website: k?.website ?? "", size: k?.size ?? "", priority: k?.priority ?? "", notes: k?.notes ?? "",
+});
+
+/** A club whose sponsors we ask: how to reach them, and where each of their sponsors is. */
+export function clubCard(f: Funding, name: string, a: Answers, now: string) {
+  const k = clubOf(f, name);
+  const list = sponsorsOf(f).filter((c) => sponsors(c, name));
+  const groups = grouped(list, now);
+  const reach = [
+    k?.phone && `<a href="${phoneLink(k.phone)}">${esc(k.phone)}</a>`,
+    k?.email && `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>`,
+    k?.website && `<a href="${esc(siteLink(k.website))}" target="_blank" rel="noopener">${esc(siteText(k.website))}</a>`,
+  ].filter(Boolean);
+  const about = [k?.town, k?.teams && `${k.teams} teams`, k?.size, k?.priority].filter(Boolean).map((t) => esc(String(t)));
+  const SHOWN = 12;
+  const names = (items: Contact[]) =>
+    items.slice(0, SHOWN).map((c) => `<button type="button" data-lead="${c.id}">${esc(c.name)}</button>`).join(" · ")
+    + (items.length > SHOWN ? ` and ${items.length - SHOWN} more` : "");
+  return `<form class="card wide-card club-card" data-form="club" novalidate>
+    <div class="head"><p class="label">Club${about.length ? ` · ${about.join(" · ")}` : ""}</p><h2>${esc(k?.name ?? name)}</h2></div>
+    ${reach.length ? `<p class="reach">${reach.join(" · ")}</p>` : '<p class="muted">No phone, email or website yet.</p>'}
+    ${k?.contact ? `<p>Sponsor contact: <b>${esc(k.contact)}</b></p>` : ""}
+    ${k?.notes ? `<p class="notes">${esc(k.notes)}</p>` : ""}
+    <h3>Their sponsors <span class="muted">${list.length ? `${list.filter(isContacted).length} of ${list.length} contacted` : "none on the list"}</span></h3>
+    ${(Object.keys(GROUPS) as Group[]).filter((g) => groups[g].length).map((g) => `<p class="spn"><b>${GROUPS[g]} ${groups[g].length}</b> ${names(groups[g])}</p>`).join("")}
+    ${list.length ? `<p><button type="button" class="btn-line" data-do="club-filter">Show only its sponsors</button></p>` : ""}
+    <details class="edit" ${k ? "" : "open"}><summary>${k ? "Change the details" : "Add the details"}</summary>
+      ${field("name", "Name", a.name)}
+      <div class="pair">${field("town", "Town", a.town)}${field("teams", "Teams", a.teams, 'inputmode="numeric"')}</div>
+      <div class="pair">${field("phone", "Phone", a.phone, 'inputmode="tel"')}${field("email", "Email", a.email, 'type="email"')}</div>
+      <div class="pair">${field("contact", "Sponsor contact", a.contact)}${field("website", "Website", a.website)}</div>
+      <div class="pair">${field("size", "Size", a.size, 'placeholder="About 800 members"')}${field("priority", "Priority", a.priority, 'placeholder="1st choice"')}</div>
+      <label class="field"><span>Notes</span><textarea name="notes" rows="2">${esc(a.notes)}</textarea></label>
+      <p class="wrong" role="alert" hidden></p>
+      <button class="btn">Save</button>
+    </details>
+    ${links(closeLink)}
   </form>`;
 }
 

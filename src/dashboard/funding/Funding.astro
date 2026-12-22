@@ -2083,6 +2083,135 @@ const kit = await getImage({ src: kitPhoto, width: 510 });
     padding-top: 12px;
     border-top: 1px solid #c79f00;
   }
+  /* The club sponsors list: where to start, the clubs, and when nobody is known yet. */
+  .focus .club button {
+    font-weight: 500;
+    box-shadow: inset 0 -6px 0 rgba(245, 196, 0, 0.5);
+  }
+  .focus .club button:hover {
+    box-shadow: inset 0 -1.2em 0 rgba(245, 196, 0, 0.5);
+  }
+  .focus .club .lvl,
+  .focus .sub a {
+    color: var(--muted);
+  }
+  .focus .sub a {
+    text-underline-offset: 3px;
+  }
+  .find {
+    margin-top: 18px;
+    padding: 10px 0 10px 16px;
+    border-left: 3px solid var(--sun);
+  }
+  .find p + p {
+    margin-top: 4px;
+  }
+  .find :is(a, button) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    color: var(--text);
+  }
+  .pg h4 button {
+    display: block;
+    width: 100%;
+    padding: 16px 0 6px;
+    border-bottom: 1px solid var(--line);
+    font-size: 1rem;
+    font-weight: 500;
+    text-align: left;
+  }
+  .pg h4 span,
+  .pg h4 [aria-expanded="false"]::after {
+    color: var(--muted);
+  }
+  .pg h4 [aria-expanded="false"]::after {
+    content: " ›";
+  }
+  .cl-key {
+    margin: -6px 0 6px;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .cl button {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+  }
+  .cl b {
+    overflow: hidden;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cl span {
+    color: var(--muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .cl button:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .cl-all summary {
+    padding: 8px 0 2px;
+    cursor: pointer;
+    font-size: 0.9375rem;
+  }
+  .card .people legend small {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.8125rem;
+    opacity: 0.75;
+  }
+  .card input[type="file"] {
+    padding: 4px 0 8px;
+    font: inherit;
+  }
+  .card input[type="file"]::file-selector-button {
+    margin-right: 12px;
+    padding: 5px 12px;
+    border: 1px solid #141414;
+    border-radius: 0;
+    background: transparent;
+    font: inherit;
+    color: #141414;
+    cursor: pointer;
+  }
+  .club-card .reach {
+    font-size: 1.0625rem;
+  }
+  .club-card :is(.reach a, .spn button, .edit summary, .btn-line),
+  .wide-card .club button {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .club-card h3 {
+    margin-top: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #c79f00;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .club-card h3 span {
+    font-weight: 400;
+    opacity: 0.75;
+  }
+  .club-card .spn b {
+    margin-right: 6px;
+    font-weight: 500;
+  }
+  .club-card .edit summary {
+    cursor: pointer;
+  }
+  .club-card .edit[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
   .card .people .add {
     justify-self: start;
     font-size: 0.875rem;

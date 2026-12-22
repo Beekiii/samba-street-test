@@ -61,8 +61,14 @@ export type Contact = {
   people?: Person[];
   place?: string;
   website?: string;
-  /** The club this business already sponsors. */
+  /** The clubs this business already sponsors. Older data has one `club`: read both with clubsOf in leads.ts. */
+  clubs?: string[];
+  /** @deprecated One club, from before `clubs`. Saving a card turns it into `clubs`. */
   club?: string;
+  /** 1 start here, 2 next, 3 later. */
+  priority?: 1 | 2 | 3;
+  /** Their sponsor level, as the club calls it: "Main sponsor", "Bronze sponsor". */
+  level?: string;
   /** Every call, email and meeting, the newest first. */
   log?: Touch[];
 };
@@ -72,6 +78,23 @@ export type Person = { name: string; role?: string; phone?: string; email?: stri
 /** What happened after a call, an email or a meeting. See OUTCOMES in leads.ts. */
 export type Outcome = "none" | "later" | "sent" | "info" | "meeting" | "offer" | "yes" | "no";
 export type Touch = { date: string; kind: "call" | "email" | "meeting" | "note"; text: string; outcome?: Outcome; template?: string };
+
+/** A football club around us whose sponsors we ask: only for reference, it isn't in the line-up. */
+export type Club = {
+  id: string;
+  name: string;
+  town: string;
+  teams?: number;
+  email?: string;
+  phone?: string;
+  /** Their sponsor contact, or other notes on who to talk to. */
+  contact?: string;
+  website?: string;
+  size?: string;
+  /** As the user wrote it: "1st choice", "Backup", "Later". */
+  priority?: string;
+  notes?: string;
+};
 
 /** An email that's sent to many: {person}, {name} and {club} are filled in. */
 export type Template = { id: string; name: string; subject: string; body: string };
@@ -123,6 +146,8 @@ export type Funding = {
   expenses?: Expense[];
   /** The emails on the Sponsors tab. Missing until the first one. */
   templates?: Template[];
+  /** The football clubs whose sponsors we ask. Missing until the first one. */
+  clubs?: Club[];
 };
 
 // ---------- Dates and euros ----------

@@ -28,7 +28,8 @@ export type Card =
   | { kind: "email"; id: string }
   | { kind: "paste" }
   | { kind: "templates" }
-  | { kind: "template"; id: string | null };
+  | { kind: "template"; id: string | null }
+  | { kind: "club"; name: string };
 
 type Option = [value: string, label: string];
 

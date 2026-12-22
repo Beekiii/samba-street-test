@@ -2,7 +2,10 @@
 // Run: node --test src/dashboard/funding/leads.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answered, fill, groupOf, lineUp, lineup, logTouch, mailto, nextUp, parseList, reached, stats, workday } from "./leads.ts";
+import {
+  answered, clubsOf, clubTable, fill, fromRow, grouped, groupOf, lineUp, lineup, logTouch, mailto, mergeClubs, nextUp, parseList, reached,
+  readPriority, stats, workday,
+} from "./leads.ts";
 import type { Contact, Funding } from "./numbers.ts";
 
 const NOW = "2027-01-12"; // a Tuesday
@@ -51,9 +54,28 @@ test("the line-up: late first, skipped at the back, done today apart, businesses
   assert.deepEqual(lineup(funding([late, club], false), NOW).todo.map((c) => c.name), ["Club"]);
 });
 
-test("next up: whoever sponsors a club first", () => {
+test("next up: whoever sponsors a club first, then the order they came in", () => {
   const f = funding([contact({ name: "B" }), contact({ name: "A" }), contact({ name: "C", club: "VV Example" }), contact({ name: "D", stage: 1 })]);
-  assert.deepEqual(nextUp(f, 2).map((c) => c.name), ["C", "A"]);
+  assert.deepEqual(nextUp(f, 2).map((c) => c.name), ["C", "B"]);
+});
+
+test("the order: priority first, then the most clubs, then the order of the list", () => {
+  const f = funding([
+    contact({ name: "Later, four clubs", priority: 3, clubs: ["A", "B", "C", "D"] }),
+    contact({ name: "Next, one club", priority: 2, clubs: ["A"] }),
+    contact({ name: "Start, one club", priority: 1, clubs: ["A"] }),
+    contact({ name: "No priority, two clubs", clubs: ["A", "B"] }), // counts as next
+    contact({ name: "Start, two clubs", priority: 1, clubs: ["A", "B"] }),
+  ]);
+  const order = ["Start, two clubs", "Start, one club", "No priority, two clubs", "Next, one club", "Later, four clubs"];
+  assert.deepEqual(nextUp(f, 9).map((c) => c.name), order);
+  assert.deepEqual(grouped(f.contacts, NOW).bench.map((c) => c.name), order);
+});
+
+test("the clubs of a business: the list, or one club from before", () => {
+  assert.deepEqual(clubsOf(contact({ club: " VV Old " })), ["VV Old"]);
+  assert.deepEqual(clubsOf(contact({ clubs: ["VV One", "FC Two"], club: "VV Old" })), ["VV One", "FC Two"]);
+  assert.deepEqual(clubsOf(contact({})), []);
 });
 
 test("no answer: call again on the next working day, and off the bench", () => {
@@ -108,6 +130,8 @@ test("reached and answered", () => {
 test("templates are filled in, and the mail link is encoded", () => {
   const c = contact({ name: "Bakery & Sons", club: "VV Example", people: [{ name: "Anna de Vries" }] });
   assert.equal(fill("Hi {person}, {name} sponsors {club}.", c), "Hi Anna, Bakery & Sons sponsors VV Example.");
+  assert.equal(fill("{club}", contact({ clubs: ["VV One", "FC Two"] })), "VV One and FC Two");
+  assert.equal(fill("{club}", contact({ clubs: ["VV One", "FC Two", "SV Three"] })), "VV One, FC Two and SV Three");
   assert.equal(mailto("a@b.nl", "Hi & bye", "Line 1\nLine 2"), "mailto:a@b.nl?subject=Hi%20%26%20bye&body=Line%201%0ALine%202");
 });
 
@@ -115,14 +139,67 @@ test("pasting a list: with a header row, without one, and the doubles are skippe
   const withHeader = "Naam\tPlaats\tContactpersoon\tTelefoon\tClub\nBakery One\tAmstelveen\tAnna\t06 1\tVV Example\nBakery One\tX\nVV Other\tUithoorn";
   const a = parseList(withHeader, []);
   assert.equal(a.rows.length, 2);
-  assert.deepEqual(a.rows[0], { name: "Bakery One", route: "business", club: "VV Example", place: "Amstelveen", website: "", person: { name: "Anna", phone: "06 1" } });
+  assert.deepEqual(a.rows[0], { name: "Bakery One", route: "business", clubs: ["VV Example"], place: "Amstelveen", website: "", person: { name: "Anna", phone: "06 1" }, level: "" });
   assert.equal(a.rows[1].route, "clubs"); // VV … is a club
   assert.equal(a.rows[1].person, null);
   assert.deepEqual(a.skipped, ["Bakery One"]);
 
-  const plain = parseList("Garage Two;Business;SV Example;Rob;rob@x.nl;0297;Uithoorn;garage.nl\nGarage three", ["garage three"]);
-  assert.deepEqual(plain.rows, [{ name: "Garage Two", route: "business", club: "SV Example", place: "Uithoorn", website: "garage.nl", person: { name: "Rob", email: "rob@x.nl", phone: "0297" } }]);
+  const plain = parseList("Garage Two;Business;SV Example;Rob;rob@x.nl;0297;Uithoorn;garage.nl\nGarage three", [contact({ name: "garage three" })]);
+  assert.deepEqual(plain.rows, [{ name: "Garage Two", route: "business", clubs: ["SV Example"], place: "Uithoorn", website: "garage.nl", person: { name: "Rob", email: "rob@x.nl", phone: "0297" }, level: "" }]);
   assert.deepEqual(plain.skipped, ["Garage three"]);
+});
+
+test("pasting a list of club sponsors: several clubs, the priority, the level, and the same website once", () => {
+  const text = [
+    "Company\tWebsite\tSponsors these clubs\tPriority\tStatus\tSponsor level",
+    "Firm A\tfirma.nl\tVV One, FC Two\t1 - Start here\tNot contacted\tMain sponsor",
+    "Firm B\t\tVV One\t3 - Later\tNot contacted\tBusiness club",
+    "Firm A Two\thttps://www.firma.nl/\tFC Two\t2 - Next\tNot contacted\tSponsor",
+    "Firm D\twww.firmd.nl\tFC Two\t2 - Next\tNot contacted\tSponsor",
+  ].join("\n");
+  const p = parseList(text, [contact({ name: "Elsewhere", website: "https://firmd.nl" })]);
+  assert.deepEqual(p.rows[0], { name: "Firm A", route: "business", clubs: ["VV One", "FC Two"], place: "", website: "firma.nl", person: null, priority: 1, level: "Main sponsor" });
+  assert.deepEqual([p.rows[1].name, p.rows[1].priority, p.rows[1].clubs], ["Firm B", 3, ["VV One"]]);
+  assert.deepEqual(p.skipped, ["Firm A Two", "Firm D"]);
+  assert.deepEqual(p.clubs, []);
+
+  const c = fromRow(p.rows[0], "x", NOW, "Club sponsor pages, Dec 2026");
+  assert.deepEqual([c.clubs, c.priority, c.level, c.stage, c.log], [["VV One", "FC Two"], 1, "Main sponsor", 0, [{ date: NOW, kind: "note", text: "From: Club sponsor pages, Dec 2026" }]]);
+  assert.equal(fromRow(p.rows[1], "y", NOW).log![0].text, "Pasted in from a list");
+});
+
+test("the priority, however it's written", () => {
+  assert.deepEqual(["1 - Start here", "2 - Next", "3 - Later", "start", "Backup", "later", "", "maybe"].map(readPriority), [1, 2, 3, 1, 2, 3, undefined, undefined]);
+});
+
+test("a list of clubs becomes club cards; a club that's there is filled in again", () => {
+  const text = "Club\tTown\tTeams (Aug 2025)\tEmail\tPhone\tPriority\tOther size info\tWebsite or source\tNotes\n"
+    + "VV One\tSomewhere\t94\tsp@one.nl\t06 1\t1st choice\tAbout 1,000 players\thttps://one.nl/\tSponsor contact: Jan Example. Has a business club.\n"
+    + "FC Two\tElsewhere (North)\t\t\t\t\t\t\t";
+  const p = parseList(text, []);
+  assert.deepEqual(p.rows, []);
+  assert.deepEqual(p.clubs[0], {
+    name: "VV One", town: "Somewhere", teams: 94, email: "sp@one.nl", phone: "06 1", contact: "Jan Example",
+    website: "https://one.nl/", size: "About 1,000 players", priority: "1st choice", notes: "Has a business club.",
+  });
+  assert.deepEqual(p.clubs[1], { name: "FC Two", town: "Elsewhere (North)" });
+
+  let n = 0;
+  const m = mergeClubs([{ id: "k1", name: "fc two", town: "", notes: "Mine" }], p.clubs, () => `new${++n}`);
+  assert.deepEqual([m.added, m.updated], [1, 1]);
+  assert.deepEqual(m.list.map((k) => [k.id, k.name, k.town, k.notes]), [["k1", "FC Two", "Elsewhere (North)", "Mine"], ["new1", "VV One", "Somewhere", "Has a business club."]]);
+});
+
+test("the clubs with their sponsors: with a card or only named", () => {
+  const f = funding([
+    contact({ name: "A", clubs: ["VV One", "FC Two"], stage: 1 }),
+    contact({ name: "B", clubs: ["VV One"] }),
+    contact({ name: "C", club: "SV Old" }),
+  ]);
+  f.clubs = [{ id: "k", name: "VV One", town: "Somewhere" }, { id: "l", name: "Empty FC", town: "" }];
+  assert.deepEqual(clubTable(f).map((k) => [k.name, k.sponsors.length, k.contacted, !!k.card]), [
+    ["VV One", 2, 1, true], ["FC Two", 1, 1, false], ["SV Old", 1, 0, false], ["Empty FC", 0, 0, true],
+  ]);
 });
 
 test("what works", () => {
@@ -138,4 +215,11 @@ test("what works", () => {
   assert.deepEqual(s.who[0], { name: "Businesses", asked: 2, signed: 1 });
   assert.deepEqual(s.who[2], { name: "Already sponsor a club", asked: 1, signed: 1 });
   assert.deepEqual([s.week[0].emails, s.week[1].calls, s.weekCalls, s.weekEmails], [2, 1, 1, 2]);
+  assert.equal(s.who.length, 3); // no priorities yet, so no rows for them
+
+  f.contacts[0].priority = 1;
+  f.contacts[1].priority = 1;
+  assert.deepEqual(stats(f, NOW).who.slice(3), [
+    { name: "Start here", asked: 2, signed: 1 }, { name: "Next", asked: 1, signed: 0 }, { name: "Later", asked: 0, signed: 0 },
+  ]);
 });

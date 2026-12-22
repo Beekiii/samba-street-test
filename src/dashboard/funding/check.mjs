@@ -19,7 +19,10 @@ export function problem(data) {
     if (c.log != null && (!Array.isArray(c.log) || c.log.some((t) => !t.date || !isDate(t.date) || !["call", "email", "meeting", "note"].includes(t.kind)))) {
       return `the build-up of ${c.name || "a shirt"} is damaged`;
     }
+    if (c.clubs != null && (!Array.isArray(c.clubs) || c.clubs.some((k) => typeof k !== "string"))) return `the clubs of ${c.name || "a shirt"} are damaged`;
+    if (c.priority != null && ![1, 2, 3].includes(c.priority)) return `${c.name || "a shirt"} has a wrong priority`;
   }
+  if (data.clubs != null && (!Array.isArray(data.clubs) || data.clubs.some((k) => !k.id || !k.name))) return "the list of clubs is damaged";
   for (const t of data.templates ?? []) {
     if (!t.id || typeof t.body !== "string") return `the email template ${t.name || ""} is incomplete`;
   }
