@@ -296,13 +296,8 @@ test("what works", () => {
   assert.deepEqual([s.week[0].emails, s.week[1].calls, s.weekCalls, s.weekEmails], [2, 1, 1, 2]);
   assert.equal(s.who.length, 3); // no priorities yet, so no rows for them
 
-  assert.deepEqual(s.sizes, []); // no KvK data yet
-
   f.contacts[0].priority = 1;
   f.contacts[1].priority = 1;
-  f.contacts[0].employees = 12;
-  f.contacts[1].employees = 30;
-  assert.deepEqual(stats(f, NOW).sizes, [{ name: "10–49 people", asked: 2, signed: 1 }]);
   assert.deepEqual(stats(f, NOW).who.slice(3), [
     { name: "Start here", asked: 2, signed: 1 }, { name: "Next", asked: 1, signed: 0 }, { name: "Later", asked: 0, signed: 0 },
   ]);

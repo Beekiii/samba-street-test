@@ -1006,6 +1006,18 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   "new-sponsor": () => openDialog({ kind: "sponsor", id: null }, crm.sponsorAnswers(null)),
   paste: () => openDialog({ kind: "paste" }, { rows: "", source: "" }),
   sheet: openSheet,
+  // Gone from the Sponsors tab and the pitch. Undo brings them back.
+  "remove-sponsor": () => {
+    if (modal?.card.kind !== "sponsor" || !modal.card.id) return;
+    const id = modal.card.id;
+    const name = contactOf(id)?.name ?? "A sponsor";
+    modal = null;
+    if (crmView.current === id) crmView.current = null;
+    change(`${name}, removed`, (f) => {
+      f.contacts = f.contacts.filter((x) => x.id !== id);
+      f.gifts.forEach((g) => g.contact === id && (g.contact = null));
+    });
+  },
   "sheet-read": () => readSheet(),
   "sheet-relink": () => modal?.card.kind === "sheet" && (Object.assign(modal.answers, { relink: "on", state: "" }), renderDialog()),
   "sheet-keep": () => modal?.card.kind === "sheet" && (Object.assign(modal.answers, { relink: "" }), renderDialog()),

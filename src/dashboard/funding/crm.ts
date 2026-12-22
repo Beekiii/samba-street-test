@@ -295,7 +295,6 @@ function aside(s: Stats, f: Funding) {
     <div class="fn">${s.funnel.map((r) => `<p><span>${r.name}</span><span>${r.count}</span></p><div><i style="width:${(r.count / first) * 100}%"></i></div>`).join("")}</div>
     ${s.emails.length ? `<table class="wt"><tr><th>First email</th><th>Sent</th><th>Answered</th></tr>${s.emails.map((e) => `<tr><td>${esc(e.name)}</td><td>${e.sent}</td><td>${e.answered}</td></tr>`).join("")}</table>` : ""}
     <table class="wt"><tr><th>Who</th><th>Asked</th><th>Signed</th></tr>${s.who.map((w) => `<tr><td>${w.name}</td><td>${w.asked}</td><td>${w.signed}</td></tr>`).join("")}</table>
-    ${s.sizes.length ? `<table class="wt"><tr><th>Size (KvK)</th><th>Asked</th><th>Signed</th></tr>${s.sizes.map((w) => `<tr><td>${w.name}</td><td>${w.asked}</td><td>${w.signed}</td></tr>`).join("")}</table>` : ""}
     ${clubList(f)}
     <p class="tpl"><button type="button" class="btn-line" data-do="templates">Email templates${templates ? ` (${templates})` : ""}</button></p>`;
 }
@@ -356,7 +355,7 @@ export function sponsorCard(f: Funding, c: Contact | null, a: Answers, now: stri
     <label class="field"><span>Notes</span><textarea name="notes" rows="2">${esc(a.notes)}</textarea></label>
     <p class="wrong" role="alert" hidden></p>
     <button class="btn">${c ? "Save" : "Put them on the bench"}</button>
-    ${c ? links(!locked && c.stage !== "out" && c.stage !== 4 && link("log", "Log a call or email"), link("email-card", "Email"), !locked && g !== "today" && g !== "late" && g !== "signed" && g !== "no" && link("line-up", "Put in today's line-up"), link("pitch", "On the pitch"), closeLink) : links(closeLink)}
+    ${c ? links(!locked && c.stage !== "out" && c.stage !== 4 && link("log", "Log a call or email"), link("email-card", "Email"), !locked && g !== "today" && g !== "late" && g !== "signed" && g !== "no" && link("line-up", "Put in today's line-up"), link("pitch", "On the pitch"), link("remove-sponsor", "Remove"), closeLink) : links(closeLink)}
     ${locked ? "<p class=\"hint\">Businesses can be called once the registration is ticked on the Funding tab.</p>" : ""}
     ${c ? timeline(c, 6) : ""}
   </form>`;

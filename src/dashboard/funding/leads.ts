@@ -531,10 +531,6 @@ export function stats(f: Funding, now: string, templates: Template[] = f.templat
         ? ([1, 2, 3] as Priority[]).map((p) => row(PRIORITIES[p], all.filter((c) => priorityOf(c) === p)))
         : []),
     ],
-    // Which size says yes: only once the KvK data is there.
-    sizes: [...SIZES.map(([, name]) => name), "No staff"]
-      .map((name) => row(name, all.filter((c) => sizeOf(c.employees) === name)))
-      .filter((r) => all.some((c) => sizeOf(c.employees) === r.name)),
     week,
     weekCalls: week.reduce((n, d) => n + d.calls, 0),
     weekEmails: week.reduce((n, d) => n + d.emails, 0),
