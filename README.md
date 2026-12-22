@@ -131,7 +131,7 @@ The stage is `A`, `B`, `semi 1`, `semi 2` or `final`. Fill in `winner` only when
 
 The site is live on **https://sambastreet.charity** since 13 December 2026, before the registration. Changes are made on the branch `fundraising`, checked on **https://test.sambastreet.charity** (hidden from search engines), and then put live. Once Stichting Samba Street is registered:
 
-1. Fill in `FOUNDATION` in `src/site.ts`: KvK number, RSIN, IBAN, address and board. Set `anbi: true` only once the Belastingdienst has granted ANBI status.
+1. Fill in `FOUNDATION` in `src/site.ts`: the KvK number and RSIN are in (December 2026); the IBAN follows once there is a bank account. The address and the board stay off the site on purpose. Set `anbi: true` only once the Belastingdienst has granted ANBI status.
 2. Fill in the payment links in `DONATE_LINKS`, and go through the text of the donate and thank-you pages. The stand doesn't use these links: seats that fill up by themselves after paying need a small piece of server code at the payment provider's side. Check that the amounts in `START_BUDGET` and `MONTHLY_BUDGET` are still right.
 3. Check that the first €100 in `data/finances.csv` has really been paid (it was promised in December 2026), and correct its date and description. Take the row out if it hasn't.
 4. Check everything on the test site.

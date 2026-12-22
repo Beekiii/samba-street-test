@@ -8,15 +8,15 @@ export const SITE_DESCRIPTION =
   "Samba Street is a football academy at Nkazimlo Primary School in Khayelitsha, Cape Town: training three times a week, training equipment for every team and tournaments. The season starts in April 2027.";
 
 // ---------- Stichting Samba Street ----------
-// Fill these in once the foundation is registered (December 2026).
+// Registered in December 2026. Empty fields are left out of the site until they're filled in.
 // Empty values are left off the site, so nothing half-finished shows.
 export const FOUNDATION = {
   name: "Stichting Samba Street",
-  kvk: "", // Chamber of Commerce (KvK) number, 8 digits
-  rsin: "", // RSIN, the foundation's tax number, 9 digits
+  kvk: "42250087", // Chamber of Commerce (KvK) number
+  rsin: "870408057", // RSIN, the foundation's tax number
   iban: "", // For example "NL00 BANK 0123 4567 89"
-  address: "", // As registered at the KvK, for example "Street 1, 1234 AB City"
-  board: [] as { name: string; role: string }[], // For example { name: "Vince Beekmans", role: "Chair" }
+  address: "", // Left off the site on purpose (the user, 2026-12-22)
+  board: [] as { name: string; role: string }[], // Left off the site on purpose (the user, 2026-12-22)
   anbi: false, // true once the Belastingdienst has granted ANBI status
 };
 
