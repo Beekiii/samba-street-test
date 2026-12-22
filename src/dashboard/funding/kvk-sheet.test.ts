@@ -52,12 +52,12 @@ const sheet = (...rows: Partial<Record<string, string>>[]) => [HEAD, ...rows.map
 const AREA = new Set(["testdorp", "proefstad"]);
 
 /** Runs the lookup on the rows, and writes into them the way the sheet does. */
-function run(values: string[][], { kvk = fakeKvk(), area = AREA, max = 40 } = {}) {
+function run(values: string[][], { kvk = fakeKvk(), area = AREA, max = 40, clubs = {} as Record<string, string> } = {}) {
   const client = gs.kvkClient("https://kvk.test/api", kvk.get, max);
   const done = gs.lookUpRows(values, client, area, "2027-01-10", (i: number, cells: Record<string, unknown>) => {
     const names: Record<string, string> = { name: "Company", website: "Website", kvk: "KvK number", branch: "Location number", town: "Town", sector: "Sector", employees: "Employees", noMailing: "Non-mailing", checked: "Checked", note: "KvK check" };
     for (const [k, v] of Object.entries(cells)) values[i][HEAD.indexOf(names[k])] = String(v);
-  });
+  }, clubs);
   return { done, paid: client.paid(), at: (i: number, col: string) => values[i][HEAD.indexOf(col)] };
 }
 
@@ -81,6 +81,26 @@ test("our website is stronger than the town", () => {
   const values = sheet({ Company: "Schilder Demo", Website: "schilderdemo.example" });
   const r = run(values);
   assert.deepEqual([r.at(1, "KvK number"), r.at(1, "Town"), r.at(1, "KvK check")], ["33333334", "Verweg", ""]);
+});
+
+test("the branch in the town of its own club beats other towns of the area", () => {
+  const clubs = gs.clubTownsOf({ Clubs: [["Club", "Town", "Website"], ["VV One", "Testdorp"], ["FC Two", "Proefstad"], ["SV Three", "Elders"]] });
+  assert.deepEqual({ ...clubs }, { "vv one": "testdorp", "fc two": "proefstad", "sv three": "elders" });
+  const area = new Set(["testdorp", "proefstad", "elders"]);
+  // Two in the area with this name: the one in the town of FC Two is the one.
+  const values = sheet({ Company: "Garage Twee", "Sponsors these clubs": "fc two" }, { Company: "Fietsen Proef", "Sponsors these clubs": "VV One, SV Three" });
+  const r = run(values, { area, clubs });
+  assert.deepEqual([r.at(1, "KvK number"), r.at(1, "Town"), r.at(1, "KvK check")], ["44444442", "Proefstad", ""]);
+  // Two clubs, two branches at a club: still not sure, so it asks.
+  assert.match(r.at(2, "KvK check"), /^2 in the area with this name/);
+  // With the KvK number: the branch at its club, not the head office.
+  values[2][HEAD.indexOf("KvK number")] = "22222222";
+  values[2][HEAD.indexOf("Sponsors these clubs")] = "SV Three";
+  run(values, { area, clubs });
+  assert.deepEqual([r.at(2, "Location number"), r.at(2, "Town")], ["000022222222", "Elders"]);
+  // A club that isn't on the Clubs tab: the area decides, as before.
+  const other = sheet({ Company: "Garage Twee", "Sponsors these clubs": "Unknown FC" });
+  assert.match(run(other, { area, clubs }).at(1, "KvK check"), /^2 in the area/);
 });
 
 test("not sure: the candidates in KvK check, then it waits until a KvK number is filled in", () => {

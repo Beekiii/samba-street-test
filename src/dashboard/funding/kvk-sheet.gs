@@ -17,6 +17,8 @@
  *   it's empty).
  * - Searching is free; a profile costs €0.02. At most 40 profiles per run.
  * - Owner names from the KvK are never written down: only the fields above.
+ * - Which branch: the one in the town of a club in Sponsors these clubs (their towns are on the
+ *   Clubs tab), else one in a town of any club (or of the tab Area), else the head office.
  *
  * The same rules as enrich.mjs (the laptop version). Tested in kvk-sheet.test.ts.
  */
@@ -30,7 +32,7 @@ var MAX_PAID_PER_RUN = 40;
 var QUIET_MINUTES = 5;
 var COMPANIES = "Companies";
 var COLUMNS = {
-  name: "Company", website: "Website", kvk: "KvK number", branch: "Location number", town: "Town",
+  name: "Company", website: "Website", clubs: "Sponsors these clubs", kvk: "KvK number", branch: "Location number", town: "Town",
   sector: "Sector", employees: "Employees", noMailing: "Non-mailing", checked: "Checked", note: "KvK check",
 };
 
@@ -124,13 +126,16 @@ function kvkClient(base, get, maxPaid) {
 // ---------- Choosing the right one ----------
 
 /**
- * Finds a company in the KvK. With a KvK number it's that one; otherwise by name, in the area,
- * and the website decides when there's more than one. A local location beats a head office
- * elsewhere. Without any towns to go by, every town counts. Returns the profile, or why not,
- * with the candidates to choose from.
+ * Finds a company in the KvK. With a KvK number it's that one; otherwise by name, near its clubs,
+ * and the website decides when there's more than one. Near is the towns of the clubs it sponsors
+ * (`row.towns`) if one of the branches is there, else the area: the towns of all the clubs.
+ * Without any towns to go by, every town counts. Returns the profile, or why not, with the
+ * candidates to choose from.
  */
 function match(kvk, row, area) {
+  var towns = row.towns || new Set();
   var inArea = function (c) { return !area.size || area.has(norm(c.town)); };
+  var atClub = function (c) { return towns.has(norm(c.town)); };
   var site = hostOf(row.website);
   // Several in the running: the one with our website, if we have one (each profile is paid).
   var bySite = function (list) {
@@ -144,7 +149,7 @@ function match(kvk, row, area) {
 
   if (row.kvk) {
     var list = kvk.search({ kvkNummer: row.kvk });
-    var pick = list.filter(function (c) { return c.branch === row.branch; })[0] || list.filter(inArea)[0]
+    var pick = list.filter(function (c) { return c.branch === row.branch; })[0] || list.filter(atClub)[0] || list.filter(inArea)[0]
       || list.filter(function (c) { return c.main; })[0] || list[0];
     if (!pick) return { reason: "KvK number " + row.kvk + " wasn't found. Check the number.", candidates: [] };
     var chosen = kvk.profile(pick.branch);
@@ -153,7 +158,8 @@ function match(kvk, row, area) {
 
   var all = kvk.search({ naam: row.name }).filter(function (c) { return sameName(c.name, row.name); });
   if (!all.length) return { reason: "Not found in the KvK. Fill in the KvK number if you know it (kvk.nl).", candidates: [] };
-  var near = all.filter(inArea);
+  var local = all.filter(atClub);
+  var near = local.length ? local : all.filter(inArea);
   if (near.length === 1) {
     var profile = kvk.profile(near[0].branch);
     if (profile && site && profile.websites.length && profile.websites.indexOf(site) < 0) {
@@ -181,7 +187,8 @@ function match(kvk, row, area) {
  * A row is looked up when it has a company and no Checked date, unless KvK check already says
  * something about it: then it waits for you, until you fill in (another) KvK number.
  */
-function lookUpRows(values, kvk, area, today, write) {
+function lookUpRows(values, kvk, area, today, write, clubTowns) {
+  clubTowns = clubTowns || {};
   var head = values[0].map(function (h) { return String(h).trim(); });
   var col = {};
   Object.keys(COLUMNS).forEach(function (k) { col[k] = head.indexOf(COLUMNS[k]); });
@@ -203,7 +210,8 @@ function lookUpRows(values, kvk, area, today, write) {
 
     var m;
     try {
-      m = match(kvk, { name: name, website: cell(i, "website"), kvk: number, branch: digits(cell(i, "branch"), 12) }, area);
+      var towns = new Set(cell(i, "clubs").split(",").map(function (k) { return clubTowns[k.trim().toLowerCase()]; }).filter(Boolean));
+      m = match(kvk, { name: name, website: cell(i, "website"), kvk: number, branch: digits(cell(i, "branch"), 12), towns: towns }, area);
     } catch (e) {
       if (e.message === "full") { done.stopped = true; break; }
       throw e;
@@ -237,6 +245,17 @@ function lookUpRows(values, kvk, area, today, write) {
 /** A note about the number filled in now (not one of the candidates): it waits for another number. */
 function aboutNumber(note, number) {
   return note.indexOf("KvK number " + number + " ") === 0 || note.indexOf("(KvK " + number + ") as row") >= 0;
+}
+
+/** Where each club plays, from the Clubs tab: its name (in small letters) and its town. */
+function clubTownsOf(tabs) {
+  var rows = tabs.Clubs || [];
+  var head = (rows[0] || []).map(function (h) { return String(h).trim(); });
+  var club = head.indexOf("Club"), town = head.indexOf("Town");
+  var out = {};
+  if (club < 0 || town < 0) return out;
+  rows.slice(1).forEach(function (r) { if (r[club] && r[town]) out[String(r[club]).trim().toLowerCase()] = norm(r[town]); });
+  return out;
 }
 
 /** The towns around the clubs: the Town column of the Clubs tab, and a tab Area if there is one. */
@@ -377,7 +396,7 @@ function run(byHand) {
           var c = head.indexOf(COLUMNS[k]);
           if (c >= 0) sheet.getRange(i + 1, c + 1).setValue(cells[k]);
         });
-      });
+      }, clubTownsOf(tabs));
     } finally {
       var month = "paid-" + today.slice(0, 7);
       if (kvk.paid()) settings().setProperty(month, String(Number(settings().getProperty(month) || 0) + kvk.paid()));
@@ -388,4 +407,4 @@ function run(byHand) {
 }
 
 // For the tests on the laptop (kvk-sheet.test.ts); Apps Script has no modules and ignores this.
-if (typeof module !== "undefined") module.exports = { hostOf: hostOf, sameName: sameName, fromProfile: fromProfile, kvkClient: kvkClient, match: match, lookUpRows: lookUpRows, areaOf: areaOf, summary: summary };
+if (typeof module !== "undefined") module.exports = { hostOf: hostOf, sameName: sameName, fromProfile: fromProfile, kvkClient: kvkClient, match: match, lookUpRows: lookUpRows, areaOf: areaOf, clubTownsOf: clubTownsOf, summary: summary };
