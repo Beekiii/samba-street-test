@@ -459,7 +459,7 @@ export function sheetCard(f: Funding, a: Answers) {
     : p ? `<p class="hint">${p.html}</p>` : "";
   const button = a.state === "reading" ? ""
     : p?.count ? `<button class="btn">${esc(p.button)}</button>`
-    : `<button type="button" class="btn${p ? "-line" : ""}" data-do="sheet-read">${p || a.state === "wrong" ? "Read it again" : "Read the sheet"}</button>`;
+    : `<button type="button" class="btn" data-do="sheet-read">${p || a.state === "wrong" ? "Read it again" : "Read the sheet"}</button>`;
   return `<form class="card wide-card" data-form="sheet" novalidate>${head}
     <p>New rows come in as sponsors on the bench, and the Clubs tab as club cards. Who's already here only gets what's still missing: another contact person, a club, newer KvK data. Their calls, notes and what you filled in here stay as they are, and the sheet itself is never changed.</p>
     ${status}
