@@ -21,14 +21,14 @@ function headline(n: Numbers) {
   return n.them.length ? "Everyone else has the ball" : "The ball is on the spot";
 }
 
-/** The tabs, and Undo: that works on all of them. */
+/** The tabs. */
 export type Tab = "funding" | "finances" | "sponsors";
 
-export function tabs(f: Funding, today: string, hour: number, undo: string | null, on: Tab) {
+export function tabs(f: Funding, today: string, hour: number, on: Tab) {
   const part = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
   const tab = (to: Tab, text: string) => `<a href="#${to}" ${to === on ? 'aria-current="page"' : ""}>${text}</a>`;
   return `<img src="/images/logo-128.png" alt="Samba Street" width="40" height="40">${tab("sponsors", "Sponsors")}${tab("funding", "Funding")}${tab("finances", "Finances")}
-    <p>${undo ? `<button type="button" data-do="undo" title="Undo: ${esc(undo)}">Undo</button>` : ""}Good ${part}, ${esc(f.name)}. It's ${formatDate(today, { weekday: "long", day: "numeric", month: "long" })}.</p>`;
+    <p>Good ${part}, ${esc(f.name)}. It's ${formatDate(today, { weekday: "long", day: "numeric", month: "long" })}.</p>`;
 }
 
 /** `goal` is who just scored: that's the headline until the next click. */

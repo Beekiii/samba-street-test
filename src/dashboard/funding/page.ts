@@ -49,24 +49,10 @@ const giftOf = (id: string) => data.gifts.find((g) => g.id === id);
 
 // ---------- Saving ----------
 
-const undoList: { data: Funding; what: string }[] = [];
-
-/** Every change goes through here: it can be undone, it shows, and it's saved. */
+/** Every change goes through here: it shows, and it's saved. */
 function change(what: string, edit: (f: Funding) => void, goal: string | null = null) {
-  undoList.push({ data: structuredClone(data), what });
-  if (undoList.length > 50) undoList.shift();
   scored = goal;
   edit(data);
-  render();
-  save();
-}
-
-function undo() {
-  const last = undoList.pop();
-  if (!last) return;
-  // The version number belongs to the file, not to the moment we go back to.
-  data = { ...last.data, rev: data.rev };
-  side = modal = scored = null;
   render();
   save();
 }
@@ -109,7 +95,6 @@ function tell(text: string | null, again = false) {
 /** Starts again from what was saved last. */
 function use(fresh: Funding) {
   data = fresh;
-  undoList.length = 0;
   side = modal = scored = null;
   render();
 }
@@ -231,7 +216,7 @@ function shirts(n: Numbers): Shirt[] {
 
 function render(walk = true) {
   const tab = tabOf(location.hash);
-  part("tabs").innerHTML = sections.tabs(data, now, new Date().getHours(), undoList.at(-1)?.what ?? null, tab);
+  part("tabs").innerHTML = sections.tabs(data, now, new Date().getHours(), tab);
   part("play").hidden = tab !== "funding";
   part("money").hidden = tab !== "finances";
   part("crm").hidden = tab !== "sponsors";
@@ -359,7 +344,6 @@ function renderDialog() {
     card.kind === "sponsor" ? crm.sponsorCard(data, lead ?? null, answers, now)
     : card.kind === "outcome" ? crm.outcomeCard(lead!, answers, now)
     : card.kind === "email" ? crm.emailCard(data, lead!, answers)
-    : card.kind === "paste" ? crm.pasteCard(data, answers)
     : card.kind === "sheet" ? crm.sheetCard(data, answers)
     : card.kind === "templates" ? crm.templatesCard(data)
     : card.kind === "template" ? crm.templateCard(answers, card.id === null)
@@ -476,7 +460,6 @@ root.addEventListener("input", (e) => {
   }
   const form = input.closest("form");
   if (!form) return;
-  if (input.dataset.file != null) return void readFile(form, input);
   const open = cardOf(form);
   const before = open.answers;
   readForm(form, open);
@@ -517,30 +500,11 @@ root.addEventListener("input", (e) => {
   const typed = input.matches('textarea, input:not([type="radio"], [type="checkbox"])');
   const appeared = ["joined", "amount", "next"].includes(input.name) && !before[input.name]?.trim() !== !a[input.name]?.trim();
   if (!typed || appeared) return refresh(form);
-  const preview = form.querySelector("[data-preview]");
-  if (preview) {
-    const p = crm.pastePreview(data, a.rows);
-    preview.innerHTML = p.html;
-    form.querySelector("[data-count]")!.textContent = p.button;
-  }
   const hint = form.querySelector("[data-joined]");
   if (hint) hint.textContent = cards.joinedHint(a.joined, data.plan.gift);
   form.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.date === a[b.dataset.pick!])));
   if (form.querySelector("[data-gap]")) renderDialog();
 });
-
-/** A list as a file: its rows go into the box, and its name is where the list came from. */
-function readFile(form: HTMLFormElement, input: HTMLInputElement) {
-  const file = input.files?.[0];
-  if (!file || modal?.card.kind !== "paste") return;
-  readForm(form, modal);
-  file.text().then((text) => {
-    if (modal?.card.kind !== "paste") return;
-    modal.answers.rows = text.replace(/^\uFEFF/, "");
-    if (!modal.answers.source?.trim()) modal.answers.source = file.name.replace(/\.[^.]+$/, "");
-    renderDialog();
-  });
-}
 
 /** Shows what's missing on the card itself. */
 function wrong(form: Element, text: string, name: string) {
@@ -570,7 +534,6 @@ root.addEventListener("submit", (e) => {
   if (card.kind === "outcome") saveOutcome(form, card.id, a);
   if (card.kind === "sponsor") saveSponsor(form, card.id, a);
   if (card.kind === "email") sentEmail(card.id, a);
-  if (card.kind === "paste") pasteList(form, a);
   if (card.kind === "sheet") fromSheet(form, a);
   if (card.kind === "template") saveTemplate(form, card.id, a);
   if (card.kind === "club") saveClub(form, card.name, a);
@@ -794,25 +757,6 @@ function sentEmail(id: string, a: Answers) {
   });
 }
 
-function pasteList(form: Element, a: Answers) {
-  const { rows, clubs, updates } = leads.parseList(a.rows, leads.sponsorsOf(data));
-  if (clubs.length) {
-    modal = null;
-    return change(`${clubs.length} clubs from a list`, (f) => void (f.clubs = leads.mergeClubs(f.clubs ?? [], clubs, newId).list));
-  }
-  if (!rows.length && !updates.length) return wrong(form, "There's nothing new to add.", "rows");
-  modal = null;
-  crmView.open.bench = true;
-  const source = a.source ?? "";
-  change([rows.length && `${rows.length} from a list`, updates.length && `${updates.length} updated`].filter(Boolean).join(", "), (f) => {
-    f.contacts.push(...rows.map((r) => leads.fromRow(r, newId(), now, source)));
-    for (const u of updates) {
-      const c = f.contacts.find((x) => x.id === u.id);
-      if (c) leads.applyUpdate(c, u.fields);
-    }
-  });
-}
-
 // ---------- The linked Google Sheet ----------
 
 /** Opens the sheet's card, and reads it straight away if Google doesn't have to be asked first. */
@@ -949,7 +893,6 @@ const GEAR: Step[] = [
 // ---------- Clicks ----------
 
 const actions: Record<string, (el: HTMLElement) => void> = {
-  undo,
   save,
   understood: () => tell(null),
   leave: () => void store.leave?.(),
@@ -1003,10 +946,8 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (c?.route === "network" && !f.gifts.some((x) => x.contact === c.id)) Object.assign(c, { stage: 3, turn: "us", next: "", since: now });
   }),
   // The Sponsors tab
-  "new-sponsor": () => openDialog({ kind: "sponsor", id: null }, crm.sponsorAnswers(null)),
-  paste: () => openDialog({ kind: "paste" }, { rows: "", source: "" }),
   sheet: openSheet,
-  // Gone from the Sponsors tab and the pitch. Undo brings them back.
+  // Gone from the Sponsors tab and the pitch, for good.
   "remove-sponsor": () => {
     if (modal?.card.kind !== "sponsor" || !modal.card.id) return;
     const id = modal.card.id;
@@ -1180,6 +1121,8 @@ root.addEventListener("click", (e) => {
     return openDialog({ kind: "template", id: t && t.id }, crm.templateAnswers(t));
   }
   const { do: action, shirt, open, kind, gift, in: paidIn, correction, undone, gear, pick, date } = el.dataset;
+  // Removing can't be undone, so it asks once more.
+  if ((action?.startsWith("remove") || correction) && !sure(el)) return;
   if (action) return actions[action](el);
   if (pick) {
     const input = el.closest("form")!.querySelector<HTMLInputElement>(`[name="${pick}"]`)!;
@@ -1198,6 +1141,20 @@ root.addEventListener("click", (e) => {
   if (undone) return change("the step", (f) => void tick(f.opening, undone));
   if (gear) return tickGear(gear);
 });
+
+/** The first click on Remove asks "Sure?"; a second click within a few seconds removes it. */
+function sure(el: HTMLElement) {
+  if (el.dataset.sure === "yes") return true;
+  const text = el.textContent;
+  el.dataset.sure = "yes";
+  el.textContent = "Sure? Click again to remove";
+  setTimeout(() => {
+    if (!el.isConnected) return;
+    delete el.dataset.sure;
+    el.textContent = text;
+  }, 4000);
+  return false;
+}
 
 /** Opens a contact's card, and scrolls up to it when the click was further down the page. */
 function jumpTo(id: string) {

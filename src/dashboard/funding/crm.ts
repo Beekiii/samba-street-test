@@ -123,7 +123,7 @@ export function line(f: Funding, l: { done: Contact[]; todo: Contact[] }, curren
   const more = nextUp(f, 5).length;
   const lineMore = (text: string) => (more ? `<button type="button" class="btn-line" data-do="line-up-more">${text}</button>` : "");
   if (!l.done.length && !l.todo.length) {
-    return `<div class="none"><p>Nobody in today's line-up.</p>${more ? `${lineMore(`Line up the next ${more}`)}<small>Whoever already sponsors a club goes first.</small>` : '<small>Add sponsors with <button type="button" data-do="new-sponsor">New sponsor</button> or <button type="button" data-do="paste">Paste a list</button>.</small>'}</div>`;
+    return `<div class="none"><p>Nobody in today's line-up.</p>${more ? `${lineMore(`Line up the next ${more}`)}<small>Whoever already sponsors a club goes first.</small>` : ""}</div>`;
   }
   const shown = l.todo.slice(0, MAX_SHIRTS - Math.min(l.done.length, 4));
   const doneShown = l.done.slice(-Math.min(l.done.length, 4));
@@ -287,7 +287,7 @@ function aside(s: Stats, f: Funding) {
   const top = Math.max(1, ...s.week.map((d) => Math.max(d.calls, d.emails)));
   const first = s.funnel[0].count || 1;
   const templates = f.templates?.length ?? 0;
-  return `<p class="acts"><button type="button" class="btn" data-do="new-sponsor">New sponsor</button><button type="button" class="btn-line" data-do="sheet">From the sheet</button><button type="button" class="btn-line" data-do="paste">Paste a list</button></p>
+  return `<p class="acts"><button type="button" class="btn" data-do="sheet">New sponsor</button></p>
     <h3>This week</h3>
     <div class="wk">${s.week.map((d) => `<div><div class="cols" title="${d.calls} calls, ${d.emails} emails"><i class="c1" style="height:${(d.calls / top) * 100}%"></i><i class="c2" style="height:${(d.emails / top) * 100}%"></i></div><p>${d.name}</p></div>`).join("")}</div>
     <p class="wkey"><i class="k c1"></i>${s.weekCalls} ${s.weekCalls === 1 ? "call" : "calls"} <i class="k c2"></i>${s.weekEmails} ${s.weekEmails === 1 ? "email" : "emails"}</p>
@@ -410,21 +410,6 @@ export function pastePreview(f: Funding, text: string) {
   return { count: rows.length + updates.length, button, html };
 }
 
-export function pasteCard(f: Funding, a: Answers) {
-  const p = pastePreview(f, a.rows);
-  return `<form class="card wide-card" data-form="paste" novalidate>
-    <div class="head"><p class="label">On the bench</p><h2>Paste a list</h2></div>
-    <p>Choose the file, or copy the rows in a spreadsheet and paste them. With a first row of column names (Company, Sponsors these clubs, Priority, Sponsor level, Contact person, Email, Phone, Place, Website, and the KvK columns from enrich.mjs) the order doesn't matter. Someone already on the list only gets what was still missing. Without one: name, club or business, the clubs they sponsor, contact person, email, phone, place, website.</p>
-    <p>A list with Club and Town and no company becomes club cards.</p>
-    <label class="field file"><span>A file</span><input type="file" accept=".tsv,.csv,.txt,text/plain,text/csv,text/tab-separated-values" data-file></label>
-    <label class="field"><span>The rows</span><textarea name="rows" rows="8" spellcheck="false" wrap="off">${esc(a.rows)}</textarea></label>
-    ${field("source", "Where is this list from?", a.source, 'placeholder="Sponsor pages of the clubs, December 2026"')}
-    <p class="hint" data-preview>${p.html}</p>
-    <p class="wrong" role="alert" hidden></p>
-    <button class="btn" data-count>${p.button}</button>${links(closeLink)}
-  </form>`;
-}
-
 /** What the linked sheet adds: new sponsors, what's missing on those already here, and club cards. */
 export function sheetPreview(f: Funding, a: Answers) {
   const people = pastePreview(f, a.companies ?? "");
@@ -443,7 +428,7 @@ export const sheetLink = (id: string) => `https://docs.google.com/spreadsheets/d
 
 export function sheetCard(f: Funding, a: Answers) {
   const linking = !f.sheet || a.relink === "on";
-  const head = `<div class="head"><p class="label">On the bench</p><h2>From the sheet</h2></div>`;
+  const head = `<div class="head"><p class="label">New sponsors</p><h2>From the sheet</h2></div>`;
   if (linking) {
     return `<form class="card wide-card" data-form="sheet" novalidate>${head}
       <p>Link the Google Sheet you fill in, in your Samba Street Drive. The dashboard only reads it, with your own Google login, and never changes it. Only the ID in its link is kept, in the private database.</p>
