@@ -433,7 +433,9 @@ export function sheetPreview(f: Funding, a: Answers) {
   const { added, updated } = mergeClubs(f.clubs ?? [], rows, () => "", true);
   const clubs = [added && `${added} new ${added === 1 ? "club" : "clubs"}`, updated && `${updated} ${updated === 1 ? "club gets" : "clubs get"} what was missing`].filter(Boolean).join(", ");
   const count = people.count + added + updated;
-  const html = count ? `${people.count ? people.html : ""}${clubs ? ` ${clubs}.` : ""}` : "Nothing new on the sheet: everything on it is already here.";
+  const { rows: added2, skipped, updates } = parseList(a.companies ?? "", []);
+  const empty = !added2.length && !skipped.length && !updates.length && !rows.length;
+  const html = count ? `${people.count ? people.html : ""}${clubs ? ` ${clubs}.` : ""}` : empty ? "There are no rows on the sheet yet, only the column names." : "Nothing new on the sheet: everything on it is already here.";
   const button = count ? [people.count && people.button, (added || updated) && `${added + updated} ${added + updated === 1 ? "club" : "clubs"}`].filter(Boolean).join(", ") : "";
   return { count, button: button.replace(/^./, (c) => c.toUpperCase()), html };
 }

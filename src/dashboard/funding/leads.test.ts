@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   answered, clubsOf, clubTable, fill, fromRow, grouped, groupOf, lineUp, lineup, logTouch, mailto, mergeClubs, nextUp, parseList, reached,
-  applyUpdate, fromSheet, readPriority, samePerson, sheetIdOf, sizeOf, stats, workday,
+  applyUpdate, fromSheet, tabKind, readPriority, samePerson, sheetIdOf, sizeOf, stats, workday,
 } from "./leads.ts";
 import type { Contact, Funding } from "./numbers.ts";
 
@@ -228,6 +228,11 @@ test("the linked Google Sheet: its ID from the link, and its rows as a list", ()
   const text = fromSheet([["Company", "Website", "Sponsors these clubs"], ["Bakery\tOne", "bakery.example", "VV One, FC Two"], ["Line\nbreak"]]);
   assert.equal(text, "Company\tWebsite\tSponsors these clubs\nBakery One\tbakery.example\tVV One, FC Two\nLine break");
   assert.deepEqual(parseList(text, []).rows.map((x) => [x.name, x.clubs]), [["Bakery One", ["VV One", "FC Two"]], ["Line break", []]]);
+  // Which tab is which, by the first row. The explanation, or an empty tab, is neither.
+  assert.equal(tabKind([["Company", "Website", "Contact person"]]), "companies");
+  assert.equal(tabKind([["Club", "Town", "Website"], ["VV One", "Somewhere"]]), "clubs");
+  assert.equal(tabKind([["How to fill in"], ["1. Fill in the yellow columns."]]), null);
+  assert.equal(tabKind([]), null);
 });
 
 test("clubs from the sheet only fill gaps on a club card that's there", () => {

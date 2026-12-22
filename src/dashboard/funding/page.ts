@@ -830,13 +830,12 @@ async function readSheet() {
   const found: Record<string, string> = { state: "read", message: "", companies: "", clubs: "" };
   try {
     const tabs = await store.sheet(id);
+    // The first tab of each kind. A tab without those column names (the explanation) is left alone.
     for (const values of Object.values(tabs)) {
-      const text = leads.fromSheet(values);
-      const { rows, skipped, updates, clubs } = leads.parseList(text, []);
-      if (clubs.length && !found.clubs) found.clubs = text;
-      else if ((rows.length || skipped.length || updates.length) && !found.companies) found.companies = text;
+      const kind = leads.tabKind(values);
+      if (kind && !found[kind]) found[kind] = leads.fromSheet(values);
     }
-    if (!found.companies && !found.clubs) Object.assign(found, { state: "wrong", message: "There are no rows on the sheet yet, or its first row has no column names like Company or Club and Town." });
+    if (!found.companies && !found.clubs) Object.assign(found, { state: "wrong", message: "The sheet has no tab with column names like Company, or Club and Town, in its first row." });
   } catch (e) {
     Object.assign(found, { state: "wrong", message: e instanceof Error ? e.message : String(e) });
   }

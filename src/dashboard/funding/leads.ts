@@ -409,6 +409,16 @@ export function sheetIdOf(text: string) {
   return /\/spreadsheets\/d\/([\w-]{20,})/.exec(t)?.[1] ?? (/^[\w-]{20,}$/.test(t) ? t : null);
 }
 
+/**
+ * What a tab of the sheet holds, by its first row: companies (a Company column and more), clubs
+ * (Club and Town, no company), or neither, like the explanation, which is then left alone.
+ */
+export function tabKind(values: string[][] = []): "companies" | "clubs" | null {
+  const named = (values[0] ?? []).map((c) => header(String(c ?? "").trim()));
+  if (named.includes("name")) return named.filter(Boolean).length >= 2 ? "companies" : null;
+  return named.includes("club") && named.includes("place") ? "clubs" : null;
+}
+
 /** A tab of the sheet as the rows of a list, the way Paste a list reads them. */
 export const fromSheet = (values: string[][] = []) =>
   values.map((row) => row.map((cell) => String(cell ?? "").replace(/[\t\r\n]+/g, " ").trim()).join("\t")).join("\n");
