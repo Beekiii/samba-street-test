@@ -65,8 +65,17 @@ async function body(req) {
   }
 }
 
-/** Adds /dashboard/funding/data to the dev server. */
+/** Adds /dashboard/funding/data and /dashboard/funding/sheet (the made-up linked sheet) to the dev server. */
 export function fundingStorage(server) {
+  server.middlewares.use("/dashboard/funding/sheet", (req, res) => {
+    const host = (req.headers.host ?? "").replace(/:\d+$/, "");
+    const file = join(FOLDER, "sheet.json");
+    const [status, content] = !["localhost", "127.0.0.1", "[::1]"].includes(host) ? [403, { message: "Only on this laptop." }]
+      : !existsSync(file) ? [404, { message: `This is the test version, and ${file} doesn't exist.` }]
+      : [200, JSON.parse(readFileSync(file, "utf8"))];
+    res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(content));
+  });
   server.middlewares.use("/dashboard/funding/data", async (req, res) => {
     const send = (status, content) => {
       res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });

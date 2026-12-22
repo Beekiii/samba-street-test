@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   answered, clubsOf, clubTable, fill, fromRow, grouped, groupOf, lineUp, lineup, logTouch, mailto, mergeClubs, nextUp, parseList, reached,
-  applyUpdate, readPriority, sizeOf, stats, workday,
+  applyUpdate, fromSheet, readPriority, samePerson, sheetIdOf, sizeOf, stats, workday,
 } from "./leads.ts";
 import type { Contact, Funding } from "./numbers.ts";
 
@@ -160,7 +160,9 @@ test("pasting a list of club sponsors: several clubs, the priority, the level, a
   const p = parseList(text, [contact({ name: "Elsewhere", website: "https://firmd.nl" })]);
   assert.deepEqual(p.rows[0], { name: "Firm A", route: "business", clubs: ["VV One", "FC Two"], place: "", website: "firma.nl", person: null, priority: 1, level: "Main sponsor" });
   assert.deepEqual([p.rows[1].name, p.rows[1].priority, p.rows[1].clubs], ["Firm B", 3, ["VV One"]]);
-  assert.deepEqual(p.skipped, ["Firm A Two", "Firm D"]);
+  assert.deepEqual(p.skipped, ["Firm A Two"]);
+  // Firm D has the website of someone already there: that one gets the club it was missing.
+  assert.deepEqual(p.updates, [{ id: "Elsewhere", name: "Elsewhere", fields: { level: "Sponsor", priority: 2, clubs: ["FC Two"] } }]);
   assert.deepEqual(p.clubs, []);
 
   const c = fromRow(p.rows[0], "x", NOW, "Club sponsor pages, Dec 2026");
@@ -187,7 +189,7 @@ test("a list with KvK data: the columns, doubles by KvK number, and newer data f
   assert.deepEqual([c.kvk, c.employees, c.noMailing], [undefined, undefined, undefined]);
 
   // Who's already there only gets the KvK data: their stage, people, notes and calls stay.
-  assert.deepEqual(p.updates, [{ id: there.id, name: "Old Name Garage", fields: { kvk: "87654321", sector: "Garages", employees: 3, noMailing: false, checked: "2027-01-10", place: "Elsewhere" } }]);
+  assert.deepEqual(p.updates, [{ id: there.id, name: "Old Name Garage", fields: { kvk: "87654321", sector: "Garages", employees: 3, noMailing: false, checked: "2027-01-10", place: "Elsewhere", priority: 2, clubs: ["FC Two"] } }]);
   applyUpdate(there, p.updates[0].fields);
   assert.deepEqual([there.stage, there.people, there.notes, there.log!.length, there.kvk], [2, [{ name: "Rob" }], "Mine", 1, "87654321"]);
 
@@ -197,6 +199,43 @@ test("a list with KvK data: the columns, doubles by KvK number, and newer data f
   assert.deepEqual(later.updates[0].fields.employees, 25);
   // Another KvK number for the same name is someone else: left alone.
   assert.deepEqual(parseList(text.replace("87654321", "11112222").replace("2027-01-10", "2028-01-10"), [there]).updates.length, 0);
+});
+
+test("a list adds what's missing to who's already there, and never overwrites", () => {
+  const there = contact({
+    name: "Garage Example", website: "garage.example", clubs: ["VV One"], level: "Main sponsor", priority: 1, stage: 2,
+    people: [{ name: "Anna de Vries", phone: "06 12345678" }], notes: "Mine",
+  });
+  const head = "Company\tWebsite\tContact person\tRole\tPhone\tEmail\tSponsors these clubs\tSponsor level\tPriority";
+  const row = (cells: string) => parseList(`${head}\n${cells}`, [there]);
+  // Someone new, and a club it didn't have. The level and priority that were there stay.
+  const a = row("Garage Example\t\tRob Example\tOwner\t06 99999999\trob@garage.example\tVV One, FC Two\tBoard sponsor\t3 - Later");
+  assert.deepEqual(a.updates[0].fields, { clubs: ["VV One", "FC Two"], people: [{ name: "Anna de Vries", phone: "06 12345678" }, { name: "Rob Example", role: "Owner", phone: "06 99999999", email: "rob@garage.example" }] });
+  applyUpdate(there, a.updates[0].fields);
+  assert.deepEqual([there.stage, there.notes, there.level, there.priority], [2, "Mine", "Main sponsor", 1]);
+  // The same row again: nothing new.
+  assert.deepEqual(row("Garage Example\t\tRob Example\tOwner\t06 99999999\trob@garage.example\tVV One, FC Two\tBoard sponsor\t3 - Later").updates, []);
+  // The same person, written another way: first name only, or the same phone number with +31.
+  assert.deepEqual(row("Garage Example\t\tAnna\t\t\t\t\t\t").updates, []);
+  assert.deepEqual(row("Garage Example\t\t\t\t+31 6 12345678\t\t\t\t").updates, []);
+  assert.equal(samePerson({ name: "Anna" }, { name: "Annabel" }), false);
+});
+
+test("the linked Google Sheet: its ID from the link, and its rows as a list", () => {
+  assert.equal(sheetIdOf("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789/edit#gid=0"), "1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789");
+  assert.equal(sheetIdOf("1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789"), "1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789");
+  assert.equal(sheetIdOf("https://example.com"), null);
+  const text = fromSheet([["Company", "Website", "Sponsors these clubs"], ["Bakery\tOne", "bakery.example", "VV One, FC Two"], ["Line\nbreak"]]);
+  assert.equal(text, "Company\tWebsite\tSponsors these clubs\nBakery One\tbakery.example\tVV One, FC Two\nLine break");
+  assert.deepEqual(parseList(text, []).rows.map((x) => [x.name, x.clubs]), [["Bakery One", ["VV One", "FC Two"]], ["Line break", []]]);
+});
+
+test("clubs from the sheet only fill gaps on a club card that's there", () => {
+  let n = 0;
+  const m = mergeClubs([{ id: "k1", name: "VV One", town: "Somewhere", phone: "06 1" }], [{ name: "vv one", town: "Elsewhere", phone: "06 2", email: "a@b.nl" }, { name: "FC Two", town: "There" }], () => `new${++n}`, true);
+  assert.deepEqual(m.list, [{ id: "k1", name: "VV One", town: "Somewhere", phone: "06 1", email: "a@b.nl" }, { id: "new1", name: "FC Two", town: "There" }]);
+  assert.deepEqual([m.added, m.updated], [1, 1]);
+  assert.equal(mergeClubs(m.list, [{ name: "VV One", town: "Elsewhere" }], () => "x", true).updated, 0);
 });
 
 test("sizes from the number of people", () => {

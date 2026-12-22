@@ -360,6 +360,7 @@ function renderDialog() {
     : card.kind === "outcome" ? crm.outcomeCard(lead!, answers, now)
     : card.kind === "email" ? crm.emailCard(data, lead!, answers)
     : card.kind === "paste" ? crm.pasteCard(data, answers)
+    : card.kind === "sheet" ? crm.sheetCard(data, answers)
     : card.kind === "templates" ? crm.templatesCard(data)
     : card.kind === "template" ? crm.templateCard(answers, card.id === null)
     : card.kind === "club" ? crm.clubCard(data, card.name, answers, now)
@@ -570,6 +571,7 @@ root.addEventListener("submit", (e) => {
   if (card.kind === "sponsor") saveSponsor(form, card.id, a);
   if (card.kind === "email") sentEmail(card.id, a);
   if (card.kind === "paste") pasteList(form, a);
+  if (card.kind === "sheet") fromSheet(form, a);
   if (card.kind === "template") saveTemplate(form, card.id, a);
   if (card.kind === "club") saveClub(form, card.name, a);
   if (card.kind === "step") {
@@ -811,6 +813,62 @@ function pasteList(form: Element, a: Answers) {
   });
 }
 
+// ---------- The linked Google Sheet ----------
+
+/** Opens the sheet's card, and reads it straight away if Google doesn't have to be asked first. */
+function openSheet() {
+  openDialog({ kind: "sheet" }, { link: "", state: "", message: "", companies: "", clubs: "", relink: "" });
+  if (data.sheet && store.sheetReady()) readSheet();
+}
+
+/** Reads every tab: the one with companies and the one with clubs (Club and Town, no company). */
+async function readSheet() {
+  const id = data.sheet?.id;
+  if (!id || modal?.card.kind !== "sheet") return;
+  Object.assign(modal.answers, { state: "reading", message: "" });
+  renderDialog();
+  const found: Record<string, string> = { state: "read", message: "", companies: "", clubs: "" };
+  try {
+    const tabs = await store.sheet(id);
+    for (const values of Object.values(tabs)) {
+      const text = leads.fromSheet(values);
+      const { rows, skipped, updates, clubs } = leads.parseList(text, []);
+      if (clubs.length && !found.clubs) found.clubs = text;
+      else if ((rows.length || skipped.length || updates.length) && !found.companies) found.companies = text;
+    }
+    if (!found.companies && !found.clubs) Object.assign(found, { state: "wrong", message: "There are no rows on the sheet yet, or its first row has no column names like Company or Club and Town." });
+  } catch (e) {
+    Object.assign(found, { state: "wrong", message: e instanceof Error ? e.message : String(e) });
+  }
+  if (modal?.card.kind !== "sheet" || data.sheet?.id !== id) return;
+  Object.assign(modal.answers, found);
+  renderDialog();
+}
+
+function fromSheet(form: Element, a: Answers) {
+  if (!data.sheet || a.relink === "on") {
+    const id = leads.sheetIdOf(a.link ?? "");
+    if (!id) return wrong(form, "That isn't a link to a Google Sheet. Open the sheet and copy the address at the top.", "link");
+    modal = { card: { kind: "sheet" }, answers: { link: "", state: "", message: "", companies: "", clubs: "", relink: "" } };
+    change("The sheet is linked", (f) => void (f.sheet = { id }));
+    return readSheet();
+  }
+  const { rows, updates } = leads.parseList(a.companies ?? "", leads.sponsorsOf(data));
+  const { clubs } = leads.parseList(a.clubs ?? "", []);
+  if (!rows.length && !updates.length && !clubs.length) return wrong(form, "There's nothing new on the sheet.", "link");
+  modal = null;
+  if (rows.length) crmView.open.bench = true;
+  const what = [rows.length && `${rows.length} from the sheet`, updates.length && `${updates.length} filled in`, clubs.length && "clubs"].filter(Boolean).join(", ");
+  change(what, (f) => {
+    f.contacts.push(...rows.map((r) => leads.fromRow(r, newId(), now, "the sponsor sheet")));
+    for (const u of updates) {
+      const c = f.contacts.find((x) => x.id === u.id);
+      if (c) leads.applyUpdate(c, u.fields);
+    }
+    if (clubs.length) f.clubs = leads.mergeClubs(f.clubs ?? [], clubs, newId, true).list;
+  });
+}
+
 const openClub = (name: string) => openDialog({ kind: "club", name }, crm.clubAnswers(leads.clubOf(data, name), name));
 
 /** A club's details. A new name is changed on its sponsors too, so they stay together. */
@@ -948,6 +1006,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   // The Sponsors tab
   "new-sponsor": () => openDialog({ kind: "sponsor", id: null }, crm.sponsorAnswers(null)),
   paste: () => openDialog({ kind: "paste" }, { rows: "", source: "" }),
+  sheet: openSheet,
+  "sheet-read": () => readSheet(),
+  "sheet-relink": () => modal?.card.kind === "sheet" && (Object.assign(modal.answers, { relink: "on", state: "" }), renderDialog()),
+  "sheet-keep": () => modal?.card.kind === "sheet" && (Object.assign(modal.answers, { relink: "" }), renderDialog()),
   "club-filter": () => {
     if (modal?.card.kind !== "club") return;
     Object.assign(crmView, { club: modal.card.name, filter: "", search: "" });

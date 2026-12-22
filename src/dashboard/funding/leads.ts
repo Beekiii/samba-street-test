@@ -214,8 +214,11 @@ export type Row = {
 
 /** What the KvK knows, from a list made with enrich.mjs. */
 export type KvkData = Partial<Pick<Contact, "kvk" | "branch" | "sector" | "employees" | "noMailing" | "checked">>;
-/** A contact that's already there, with newer KvK data from a list. */
-export type Update = { id: string; name: string; fields: KvkData & { place?: string } };
+/** A contact that's already there, with what a list adds: newer KvK data, or what was still missing. */
+export type Update = {
+  id: string; name: string;
+  fields: KvkData & Partial<Pick<Contact, "place" | "website" | "level" | "priority" | "clubs" | "people">>;
+};
 export type ClubRow = Omit<Club, "id">;
 
 const COLUMNS = [
@@ -311,8 +314,14 @@ export function parseList(text: string, existing: Contact[]) {
     const kvk = get("kvk").replace(/\D/g, "");
     const data = kvkData(get);
     const there = (kvk && byKvk.get(kvk)) || (site && bySite.get(site)) || byName.get(name.toLowerCase());
+    const person: Person = { name: get("person") };
+    for (const col of ["role", "phone", "email"] as const) if (get(col)) person[col] = get(col);
+    const known = person.name || person.phone || person.email ? person : null;
+    // Several clubs in one cell, with commas between them (in a list with tabs or semicolons).
+    const clubs = get("club").split(sep === "," ? /\s*\/\s*/ : /\s*[,/]\s*/).map((c) => c.trim()).filter(Boolean);
+    const priority = readPriority(get("priority"));
     if (there) {
-      const fields = newer(there, data, get("place"));
+      const fields = missing(there, data, { place: get("place"), website: get("website"), level: get("level"), priority, clubs, person: known });
       if (fields) updates.push({ id: there.id, name: there.name, fields });
       else skipped.push(name);
       continue;
@@ -324,14 +333,9 @@ export function parseList(text: string, existing: Contact[]) {
     if (kvk) kvks.add(kvk);
     if (site) sites.add(site);
     names.add(name.toLowerCase());
-    const person: Person = { name: get("person") };
-    for (const col of ["role", "phone", "email"] as const) if (get(col)) person[col] = get(col);
-    // Several clubs in one cell, with commas between them (in a list with tabs or semicolons).
-    const clubs = get("club").split(sep === "," ? /\s*\/\s*/ : /\s*[,/]\s*/).map((c) => c.trim()).filter(Boolean);
-    const priority = readPriority(get("priority"));
     rows.push({
       name, route: routeOf(get("type"), name, clubs), clubs, place: get("place"), website: get("website"),
-      person: person.name || person.phone || person.email ? person : null,
+      person: known,
       ...(priority && { priority }), level: get("level"), ...data,
     });
   }
@@ -355,22 +359,59 @@ function kvkData(get: (col: Column) => string): KvkData {
   return d;
 }
 
-/**
- * Newer KvK data for a contact that's already there: the KvK fields are refreshed, a place only
- * when there's none yet. Their people, calls, stage, notes and clubs are never touched.
- */
-function newer(c: Contact, d: KvkData, place: string): Update["fields"] | null {
-  if (!d.kvk || (c.checked && d.checked && d.checked <= c.checked) || (c.kvk && c.kvk !== d.kvk)) return null;
-  const fields: Update["fields"] = { ...d };
-  if (!c.place && place) fields.place = place;
-  const changed = (Object.keys(fields) as (keyof Update["fields"])[]).some((k) => k !== "checked" && fields[k] !== c[k]);
-  return changed || !c.checked ? fields : null;
+/** The same person, however they were written down: the same email, phone or name. */
+export function samePerson(a: Person, b: Person) {
+  const digits = (t?: string) => (t ?? "").replace(/\D/g, "").replace(/^31/, "0");
+  const name = (t: string) => t.trim().toLowerCase();
+  if (a.email && b.email && a.email.toLowerCase() === b.email.toLowerCase()) return true;
+  if (digits(a.phone).length > 5 && digits(a.phone) === digits(b.phone)) return true;
+  const [x, y] = [name(a.name), name(b.name)];
+  return !!x && !!y && (x === y || y.startsWith(`${x} `) || x.startsWith(`${y} `));
 }
 
-/** Puts the newer KvK data on a contact. */
+type Extra = { place: string; website: string; level: string; priority?: Priority; clubs: string[]; person: Person | null };
+
+/**
+ * What a list adds to a contact that's already there. The KvK fields are refreshed when the list's
+ * check is newer. Everything else only fills a gap: a club or a person that isn't on the card yet,
+ * a website, a level, a priority or a place when there's none. Their calls, stage and notes, and
+ * anything already filled in, are never touched.
+ */
+function missing(c: Contact, d: KvkData, x: Extra): Update["fields"] | null {
+  const fields: Update["fields"] = {};
+  const fresh = d.kvk && !(c.kvk && c.kvk !== d.kvk) && !(c.checked && d.checked && d.checked <= c.checked);
+  if (fresh) {
+    const changed = (Object.keys(d) as (keyof KvkData)[]).some((k) => k !== "checked" && d[k] !== c[k]);
+    if (changed || !c.checked) Object.assign(fields, d);
+  }
+  if (!c.place && x.place) fields.place = x.place;
+  if (!c.website && x.website) fields.website = x.website;
+  if (!c.level && x.level) fields.level = x.level;
+  if (!c.priority && x.priority) fields.priority = x.priority;
+  const had = clubsOf(c);
+  const more = x.clubs.filter((k) => !had.some((h) => h.toLowerCase() === k.toLowerCase()));
+  if (more.length) fields.clubs = [...had, ...more];
+  if (x.person && !(c.people ?? []).some((p) => samePerson(p, x.person!))) fields.people = [...(c.people ?? []), x.person];
+  return Object.keys(fields).length ? fields : null;
+}
+
+/** Puts what a list adds on a contact. */
 export function applyUpdate(c: Contact, fields: Update["fields"]) {
   Object.assign(c, fields);
+  if (fields.clubs) delete c.club;
 }
+
+// ---------- A Google Sheet ----------
+
+/** The sheet's ID from its link, or the ID itself. */
+export function sheetIdOf(text: string) {
+  const t = text.trim();
+  return /\/spreadsheets\/d\/([\w-]{20,})/.exec(t)?.[1] ?? (/^[\w-]{20,}$/.test(t) ? t : null);
+}
+
+/** A tab of the sheet as the rows of a list, the way Paste a list reads them. */
+export const fromSheet = (values: string[][] = []) =>
+  values.map((row) => row.map((cell) => String(cell ?? "").replace(/[\t\r\n]+/g, " ").trim()).join("\t")).join("\n");
 
 function clubRows(cells: string[][]): ClubRow[] {
   const at = (key: keyof ClubRow) => cells[0].findIndex((cell) => CLUB_HEADERS[key].includes(plain(cell)));
@@ -396,13 +437,22 @@ function clubRows(cells: string[][]): ClubRow[] {
   });
 }
 
-/** Club cards from a list: a club that's already there is filled in again, the rest are added. */
-export function mergeClubs(list: Club[], rows: ClubRow[], newId: () => string) {
+/**
+ * Club cards from a list: a club that's already there is filled in again, the rest are added. With
+ * `gapsOnly` (the linked sheet), a club that's there only gets what's still empty on its card.
+ */
+export function mergeClubs(list: Club[], rows: ClubRow[], newId: () => string, gapsOnly = false) {
   const out = [...list];
   let added = 0, updated = 0;
   for (const r of rows) {
     const i = out.findIndex((k) => k.name.toLowerCase() === r.name.toLowerCase());
-    if (i >= 0) {
+    if (i >= 0 && gapsOnly) {
+      const gaps = Object.fromEntries(Object.entries(r).filter(([k, v]) => v && !out[i][k as keyof Club]));
+      if (Object.keys(gaps).length) {
+        out[i] = { ...out[i], ...gaps };
+        updated++;
+      }
+    } else if (i >= 0) {
       out[i] = { ...out[i], ...r };
       updated++;
     } else {

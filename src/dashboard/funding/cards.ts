@@ -27,6 +27,7 @@ export type Card =
   | { kind: "outcome"; id: string }
   | { kind: "email"; id: string }
   | { kind: "paste" }
+  | { kind: "sheet" }
   | { kind: "templates" }
   | { kind: "template"; id: string | null }
   | { kind: "club"; name: string };

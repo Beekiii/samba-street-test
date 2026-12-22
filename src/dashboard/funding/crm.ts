@@ -3,7 +3,7 @@
 import { choice, closeLink, field, link, links, title, when, type Answers } from "./cards";
 import { dayName, eur, formatDate, isLocked, isRegistered, STAGES, type Club, type Contact, type Funding, type Person, type Template } from "./numbers";
 import {
-  byPriority, clubOf, clubs, clubsOf, clubTable, fill, isContacted, GROUPS, groupOf, grouped, KINDS, nextUp, offset, OUTCOMES, outcomesFor, parseList,
+  byPriority, clubOf, clubs, clubsOf, clubTable, fill, isContacted, GROUPS, groupOf, grouped, KINDS, nextUp, offset, OUTCOMES, outcomesFor, mergeClubs, parseList,
   PRIORITIES, sizeOf, sponsors, sponsorsOf, workday,
   type Group, type Kind, type Priority, type Stats,
 } from "./leads";
@@ -287,7 +287,7 @@ function aside(s: Stats, f: Funding) {
   const top = Math.max(1, ...s.week.map((d) => Math.max(d.calls, d.emails)));
   const first = s.funnel[0].count || 1;
   const templates = f.templates?.length ?? 0;
-  return `<p class="acts"><button type="button" class="btn" data-do="new-sponsor">New sponsor</button><button type="button" class="btn-line" data-do="paste">Paste a list</button></p>
+  return `<p class="acts"><button type="button" class="btn" data-do="new-sponsor">New sponsor</button><button type="button" class="btn-line" data-do="sheet">From the sheet</button><button type="button" class="btn-line" data-do="paste">Paste a list</button></p>
     <h3>This week</h3>
     <div class="wk">${s.week.map((d) => `<div><div class="cols" title="${d.calls} calls, ${d.emails} emails"><i class="c1" style="height:${(d.calls / top) * 100}%"></i><i class="c2" style="height:${(d.emails / top) * 100}%"></i></div><p>${d.name}</p></div>`).join("")}</div>
     <p class="wkey"><i class="k c1"></i>${s.weekCalls} ${s.weekCalls === 1 ? "call" : "calls"} <i class="k c2"></i>${s.weekEmails} ${s.weekEmails === 1 ? "email" : "emails"}</p>
@@ -405,7 +405,7 @@ export function pastePreview(f: Funding, text: string) {
   const parts = ([1, 2, 3] as Priority[]).map((p) => [p, rows.filter((r) => r.priority === p).length] as const).filter(([, n]) => n);
   const withKvk = rows.filter((r) => r.kvk).length;
   const html = `${rows.length ? `${rows.length} new${parts.length ? ` (${parts.map(([p, n]) => `${n} ${PRIORITIES[p].toLowerCase()}`).join(", ")})` : ""}: ${names}${rows.length > 3 ? ` and ${rows.length - 3} more` : ""}.${withKvk ? ` ${withKvk} with KvK data.` : ""}` : "Nothing new."}`
-    + (updates.length ? ` ${updates.length} already on the list get newer KvK data (their calls, people and notes stay): ${updates.slice(0, 3).map((u) => esc(u.name)).join(", ")}${updates.length > 3 ? " …" : ""}.` : "")
+    + (updates.length ? ` ${updates.length} already on the list get what was missing (a contact person, a club, newer KvK data; nothing is overwritten): ${updates.slice(0, 3).map((u) => esc(u.name)).join(", ")}${updates.length > 3 ? " …" : ""}.` : "")
     + (skipped.length ? ` ${skipped.length} already on the list (same KvK number, website or name), so left out: ${skipped.slice(0, 3).map(esc).join(", ")}${skipped.length > 3 ? " …" : ""}.` : "");
   const button = rows.length ? `Put ${rows.length} on the bench${updates.length ? `, update ${updates.length}` : ""}` : updates.length ? `Update ${updates.length}` : "Put them on the bench";
   return { count: rows.length + updates.length, button, html };
@@ -415,7 +415,7 @@ export function pasteCard(f: Funding, a: Answers) {
   const p = pastePreview(f, a.rows);
   return `<form class="card wide-card" data-form="paste" novalidate>
     <div class="head"><p class="label">On the bench</p><h2>Paste a list</h2></div>
-    <p>Choose the file, or copy the rows in a spreadsheet and paste them. With a first row of column names (Company, Sponsors these clubs, Priority, Sponsor level, Contact person, Email, Phone, Place, Website, and the KvK columns from enrich.mjs) the order doesn't matter. Someone already on the list only gets newer KvK data. Without one: name, club or business, the clubs they sponsor, contact person, email, phone, place, website.</p>
+    <p>Choose the file, or copy the rows in a spreadsheet and paste them. With a first row of column names (Company, Sponsors these clubs, Priority, Sponsor level, Contact person, Email, Phone, Place, Website, and the KvK columns from enrich.mjs) the order doesn't matter. Someone already on the list only gets what was still missing. Without one: name, club or business, the clubs they sponsor, contact person, email, phone, place, website.</p>
     <p>A list with Club and Town and no company becomes club cards.</p>
     <label class="field file"><span>A file</span><input type="file" accept=".tsv,.csv,.txt,text/plain,text/csv,text/tab-separated-values" data-file></label>
     <label class="field"><span>The rows</span><textarea name="rows" rows="8" spellcheck="false" wrap="off">${esc(a.rows)}</textarea></label>
@@ -423,6 +423,46 @@ export function pasteCard(f: Funding, a: Answers) {
     <p class="hint" data-preview>${p.html}</p>
     <p class="wrong" role="alert" hidden></p>
     <button class="btn" data-count>${p.button}</button>${links(closeLink)}
+  </form>`;
+}
+
+/** What the linked sheet adds: new sponsors, what's missing on those already here, and club cards. */
+export function sheetPreview(f: Funding, a: Answers) {
+  const people = pastePreview(f, a.companies ?? "");
+  const { clubs: rows } = parseList(a.clubs ?? "", []);
+  const { added, updated } = mergeClubs(f.clubs ?? [], rows, () => "", true);
+  const clubs = [added && `${added} new ${added === 1 ? "club" : "clubs"}`, updated && `${updated} ${updated === 1 ? "club gets" : "clubs get"} what was missing`].filter(Boolean).join(", ");
+  const count = people.count + added + updated;
+  const html = count ? `${people.count ? people.html : ""}${clubs ? ` ${clubs}.` : ""}` : "Nothing new on the sheet: everything on it is already here.";
+  const button = count ? [people.count && people.button, (added || updated) && `${added + updated} ${added + updated === 1 ? "club" : "clubs"}`].filter(Boolean).join(", ") : "";
+  return { count, button: button.replace(/^./, (c) => c.toUpperCase()), html };
+}
+
+export const sheetLink = (id: string) => `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/edit`;
+
+export function sheetCard(f: Funding, a: Answers) {
+  const linking = !f.sheet || a.relink === "on";
+  const head = `<div class="head"><p class="label">On the bench</p><h2>From the sheet</h2></div>`;
+  if (linking) {
+    return `<form class="card wide-card" data-form="sheet" novalidate>${head}
+      <p>Link the Google Sheet you fill in, in your Samba Street Drive. The dashboard only reads it, with your own Google login, and never changes it. Only the ID in its link is kept, in the private database.</p>
+      ${field("link", "The link to the sheet", a.link ?? "", 'placeholder="https://docs.google.com/spreadsheets/d/…" spellcheck="false"')}
+      <p class="wrong" role="alert" hidden></p>
+      <button class="btn">Link the sheet</button>${links(f.sheet ? link("sheet-keep", "Keep the old one") : false, closeLink)}
+    </form>`;
+  }
+  const p = a.state === "read" ? sheetPreview(f, a) : null;
+  const status = a.state === "reading" ? `<p class="hint">Reading the sheet …</p>`
+    : a.state === "wrong" ? `<p class="wrong" role="alert">${esc(a.message)}</p>`
+    : p ? `<p class="hint">${p.html}</p>` : "";
+  const button = a.state === "reading" ? ""
+    : p?.count ? `<button class="btn">${esc(p.button)}</button>`
+    : `<button type="button" class="btn${p ? "-line" : ""}" data-do="sheet-read">${p || a.state === "wrong" ? "Read it again" : "Read the sheet"}</button>`;
+  return `<form class="card wide-card" data-form="sheet" novalidate>${head}
+    <p>New rows come in as sponsors on the bench, and the Clubs tab as club cards. Who's already here only gets what's still missing: another contact person, a club, newer KvK data. Their calls, notes and what you filled in here stay as they are, and the sheet itself is never changed.</p>
+    ${status}
+    <p class="wrong" role="alert" hidden></p>
+    ${button}${links(`<a href="${sheetLink(f.sheet!.id)}" target="_blank" rel="noopener">Open the sheet</a>`, link("sheet-relink", "Link another sheet"), closeLink)}
   </form>`;
 }
 

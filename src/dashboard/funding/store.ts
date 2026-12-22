@@ -16,6 +16,10 @@ export interface Store {
   save(data: Funding): Promise<Saved>;
   /** Only where you can sign in. */
   leave?(): Promise<void>;
+  /** Reads every tab of the linked Google Sheet: its rows, by the name of the tab. Only reading. */
+  sheet(id: string): Promise<Record<string, string[][]>>;
+  /** Whether the sheet can be read without asking Google again (a window that opens needs a click). */
+  sheetReady(): boolean;
 }
 
 const DATA = "/dashboard/funding/data";
@@ -37,6 +41,14 @@ const laptop: Store = {
     if (answer.status < 500) return { refused: result.message };
     throw new Error(result.message);
   },
+  // The test version reads sheet.json next to funding.json: { "Companies": [[…], …], "Clubs": … }.
+  async sheet() {
+    const answer = await fetch(`${DATA}/../sheet`);
+    const result = await answer.json();
+    if (!answer.ok) throw new Error(result.message);
+    return result;
+  },
+  sheetReady: () => true,
 };
 
 /** `astro dev` uses the file, the website the database. FUNDING_ONLINE tries out the database locally. */

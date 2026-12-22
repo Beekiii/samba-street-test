@@ -159,6 +159,8 @@ export type Funding = {
   templates?: Template[];
   /** The football clubs whose sponsors we ask. Missing until the first one. */
   clubs?: Club[];
+  /** The Google Sheet new sponsors come in from (see page.ts): only its ID. */
+  sheet?: { id: string };
 };
 
 // ---------- Dates and euros ----------
