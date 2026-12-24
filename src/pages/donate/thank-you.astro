@@ -3,7 +3,7 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
-import { SEASONS } from "../../site";
+import { PAYMENTS, SEASONS } from "../../site";
 import { seasonUrl } from "../../transparency";
 import "../../styles/page.css";
 ---
@@ -18,10 +18,15 @@ import "../../styles/page.css";
         Your gift helps the season at Nkazimlo Primary School start in April. Follow the
         season in the sticker album: every photo and video gets its own place.
       </p>
+      <p class="lead seat" id="seat">Your name goes on your seat in the stand within a few days.</p>
       <div class="ctas">
         <a class="btn" href={seasonUrl(SEASONS.length)}>The sticker album →</a>
         <a class="btn-line" href="/">Back to the story</a>
       </div>
+      <p class="manage">
+        Giving monthly? You can pause or stop it any time:
+        <a href={PAYMENTS.portal}>manage your monthly gift</a>.
+      </p>
     </section>
   </main>
 
@@ -29,6 +34,14 @@ import "../../styles/page.css";
 </BaseLayout>
 
 <style>
+  /* Only for season tickets: their Stripe link comes back to #seat. */
+  .seat:not(:target) {
+    display: none;
+  }
+  .manage {
+    margin-top: 48px;
+    color: var(--muted, #555);
+  }
   .ctas {
     margin-top: 36px;
     display: flex;

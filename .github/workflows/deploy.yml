@@ -21,6 +21,8 @@ jobs:
     env:
       # Set to 1 (as a repo variable) on the test site only, so search engines skip it.
       NOINDEX: ${{ vars.NOINDEX }}
+      # Set to sandbox on the test site only, so its donate buttons use Stripe's test money.
+      PAYMENTS: ${{ vars.PAYMENTS }}
     steps:
       - uses: actions/checkout@v4
       - uses: withastro/action@v3

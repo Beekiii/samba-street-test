@@ -21,14 +21,54 @@ export const FOUNDATION = {
 };
 
 // ---------- Donating ----------
-// Payment links from the payment provider: one per choice in the donate box.
-// "other" is a link where the donor types the amount.
-// While a link is empty, that button opens an email instead, so it always works.
+// Stripe payment links: one per choice in the donate box, and one per season ticket amount.
+// "other" is a link where the donor types the amount (Stripe can't do that monthly: that one
+// waits for our own server). While a link is empty, the button opens an email instead, so it
+// always works. private/stripe/make-links.py makes them.
+// The test site and `npm run dev` use the Stripe sandbox, where only test money exists: the test
+// site is built with PAYMENTS=sandbox (a repo variable). Everything else uses the live links.
 export const DONATE_AMOUNTS = [10, 25, 50] as const;
-export const DONATE_LINKS: Record<"monthly" | "once", Record<string, string>> = {
-  monthly: { 10: "", 25: "", 50: "", other: "" },
-  once: { 10: "", 25: "", 50: "", other: "" },
+
+type Links = {
+  monthly: Record<string, string>;
+  once: Record<string, string>;
+  /** Season tickets in the stand, per amount a month. */
+  seat: Record<string, string>;
+  /** Where donors pause, change or stop a monthly gift. */
+  portal: string;
 };
+
+const PAYMENT_LINKS: Record<"sandbox" | "live", Links> = {
+  sandbox: {
+    monthly: {
+      10: "https://buy.stripe.com/test_14A7sM3hdf9B3ereQzcV200",
+      25: "https://buy.stripe.com/test_6oU5kE7xt5z1cP16k3cV202",
+      50: "https://buy.stripe.com/test_28EfZi1950eH5mzdMvcV204",
+      other: "",
+    },
+    once: {
+      10: "https://donate.stripe.com/test_7sYeVe0515z18yL6k3cV201",
+      25: "https://donate.stripe.com/test_fZu28s7xt1iL16j6k3cV203",
+      50: "https://donate.stripe.com/test_4gMcN64lh8Ldg1d8sbcV205",
+      other: "https://donate.stripe.com/test_eVq14o9FBe5x6qDfUDcV206",
+    },
+    seat: {
+      10: "https://buy.stripe.com/test_7sYaEY7xt2mPcP1cIrcV207",
+      25: "https://buy.stripe.com/test_00wfZieZVgdF2anfUDcV208",
+    },
+    portal: "https://billing.stripe.com/p/login/test_7sYeVe0515z18yL6k3cV201",
+  },
+  live: {
+    monthly: { 10: "", 25: "", 50: "", other: "" },
+    once: { 10: "", 25: "", 50: "", other: "" },
+    seat: { 10: "", 25: "" },
+    portal: "https://billing.stripe.com/p/login/8x214oaGf7mWahzgxjawo00",
+  },
+};
+
+const sandbox = import.meta.env?.DEV || import.meta.env?.PAYMENTS === "sandbox";
+export const PAYMENTS = PAYMENT_LINKS[sandbox ? "sandbox" : "live"];
+export const DONATE_LINKS = { monthly: PAYMENTS.monthly, once: PAYMENTS.once };
 
 // ---------- The stand ----------
 // On the homepage: a seat for everyone who gives monthly, and advertising boards for

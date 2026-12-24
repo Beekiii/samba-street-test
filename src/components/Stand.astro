@@ -2,7 +2,7 @@
 // The stand: a seat for everyone who gives monthly, and advertising boards for businesses.
 // A free seat or board opens a ticket to fill in. The settings are in src/site.ts, the names
 // and logos in data/ (see src/stand.ts).
-import { CONTACT_EMAIL, STAND } from "../site";
+import { CONTACT_EMAIL, PAYMENTS, STAND } from "../site";
 import { boards, seats } from "../stand";
 import { currentSeason, euro, seasonYear } from "../transparency";
 
@@ -217,6 +217,7 @@ Our logo is attached. Please let us know how to pay.
     data-email={CONTACT_EMAIL}
     data-subject="Seat {number} in the stand"
     data-body={seatMail}
+    data-pay={JSON.stringify(PAYMENTS.seat)}
   >
     <form>
       <div class="stub">
@@ -323,12 +324,16 @@ Our logo is attached. Please let us know how to pay.
 </section>
 
 <script>
-  // A free seat or board opens its ticket. Until there is a payment page, the ticket opens an
-  // email to us with everything filled in. Without JavaScript they are ordinary links.
+  // A free seat or board opens its ticket. A season ticket with a Stripe link for its amount goes
+  // to Stripe's payment page, with the seat and the name in client_reference_id (letters, digits,
+  // - and _ only), so we can see who took which seat. Everything else (your own amount, the
+  // boards) opens an email to us with everything filled in. Without JavaScript they are ordinary
+  // links.
   const stand = document.querySelector<HTMLElement>("[data-stand]")!;
 
   stand.querySelectorAll<HTMLDialogElement>("dialog").forEach((ticket) => {
     const { kind, email, subject, body } = ticket.dataset as Record<string, string>;
+    const pay: Record<string, string> = JSON.parse(ticket.dataset.pay ?? "{}");
     const form = ticket.querySelector("form")!;
     const name = form.querySelector<HTMLInputElement>('[name="name"]')!;
     const own = form.querySelector<HTMLInputElement>('[name="own"]');
@@ -373,6 +378,12 @@ Our logo is attached. Please let us know how to pay.
         name: name.value.trim(),
         amount: own && !own.disabled ? own.value : (form.querySelector<HTMLInputElement>('[name="amount"]:checked')?.value ?? ""),
       };
+      const link = pay[values.amount];
+      if (link) {
+        const name = values.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_");
+        location.href = `${link}?client_reference_id=seat-${values.number}-${name}`;
+        return;
+      }
       const fill = (text: string) =>
         encodeURIComponent(text.replace(/\{(\w+)\}/g, (_, key) => values[key]).replace(/\n/g, "\r\n"));
       location.href = `mailto:${email}?subject=${fill(subject)}&body=${fill(body)}`;

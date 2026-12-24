@@ -3,7 +3,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import DonateBox from "../../components/DonateBox.astro";
-import { CONTACT_EMAIL, FOUNDATION } from "../../site";
+import { CONTACT_EMAIL, FOUNDATION, PAYMENTS } from "../../site";
 import { goal, euro } from "../../transparency";
 import { money } from "../../dashboard/finances";
 import "../../styles/page.css";
@@ -51,9 +51,8 @@ const progress = await goal();
         <h2>Monthly gifts</h2>
         <div>
           <p class="text">
-            A monthly gift keeps the season going all year. To change or stop it, email <a
-              href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a
-            >.
+            A monthly gift keeps the season going all year. You can pause or stop it any time, in
+            a few clicks: <a href={PAYMENTS.portal}>manage your monthly gift</a>.
           </p>
         </div>
       </div>
