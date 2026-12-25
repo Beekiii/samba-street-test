@@ -81,8 +81,10 @@ const start = choices["monthly-25"];
         go.textContent = choice.text;
       }
     };
-    // A link to /donate/#once starts with "Once" selected.
-    if (location.hash === "#once") box.querySelector<HTMLInputElement>('[value="once"]')!.checked = true;
+    // A link to /donate/#once starts with "Once" selected, /donate/#monthly with "Monthly".
+    const start = location.hash.slice(1);
+    if (start === "once" || start === "monthly")
+      box.querySelector<HTMLInputElement>(`[value="${start}"]`)!.checked = true;
     box.addEventListener("change", update);
     update();
   });
