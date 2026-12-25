@@ -218,8 +218,17 @@ Our logo is attached. Please let us know how to pay.
     data-subject="Seat {number} in the stand"
     data-body={seatMail}
     data-pay={JSON.stringify(PAYMENTS.seat)}
+    data-server={PAYMENTS.server}
   >
-    <form>
+    <form {...(PAYMENTS.server ? { method: "post", action: PAYMENTS.server } : {})}>
+      {
+        PAYMENTS.server && (
+          <>
+            <input type="hidden" name="kind" value="seat" />
+            <input type="hidden" name="seat" data-seat />
+          </>
+        )
+      }
       <div class="stub">
         <p class="what">Seat</p>
         <p class="no num" data-number></p>
@@ -255,6 +264,14 @@ Our logo is attached. Please let us know how to pay.
               from {euro(STAND.ticket)}
             </label>
           </fieldset>
+          {
+            PAYMENTS.server && (
+              <label class="field email">
+                <span>Your email, for the receipt</span>
+                <input type="email" name="email" required autocomplete="email" />
+              </label>
+            )
+          }
           <p class="hint">The amount stays between us. Stop any time.</p>
         </div>
         <div class="after">
@@ -324,7 +341,8 @@ Our logo is attached. Please let us know how to pay.
 </section>
 
 <script>
-  // A free seat or board opens its ticket. A season ticket with a Stripe link for its amount goes
+  // A free seat or board opens its ticket. With our donate server (PAYMENTS.server), a season
+  // ticket posts its form there. Without it, a season ticket with a Stripe link for its amount goes
   // to Stripe's payment page, with the seat and the name in client_reference_id (letters, digits,
   // - and _ only), so we can see who took which seat. Everything else (your own amount, the
   // boards) opens an email to us with everything filled in. Without JavaScript they are ordinary
@@ -372,6 +390,11 @@ Our logo is attached. Please let us know how to pay.
     );
 
     form.addEventListener("submit", (e) => {
+      // With our donate server the form goes there as it is (it knows "your own" amounts too).
+      if (ticket.dataset.server) {
+        form.querySelector<HTMLInputElement>("[data-seat]")!.value = place.dataset[kind]!;
+        return;
+      }
       e.preventDefault();
       const values: Record<string, string> = {
         number: place.dataset[kind]!,
@@ -712,6 +735,9 @@ Our logo is attached. Please let us know how to pay.
   }
   h3:focus {
     outline: none;
+  }
+  .field.email {
+    margin-top: 18px;
   }
   .field,
   .field input {

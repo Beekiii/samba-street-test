@@ -36,6 +36,9 @@ type Links = {
   seat: Record<string, string>;
   /** Where donors pause, change or stop a monthly gift. */
   portal: string;
+  /** Our donate server (server/pay): the donate box and the season tickets post their form there.
+   * Empty: they use the payment links above. */
+  server: string;
 };
 
 const PAYMENT_LINKS: Record<"sandbox" | "live", Links> = {
@@ -57,6 +60,7 @@ const PAYMENT_LINKS: Record<"sandbox" | "live", Links> = {
       25: "https://buy.stripe.com/test_00wfZieZVgdF2anfUDcV208",
     },
     portal: "https://billing.stripe.com/p/login/test_7sYeVe0515z18yL6k3cV201",
+    server: "",
   },
   live: {
     monthly: {
@@ -76,6 +80,7 @@ const PAYMENT_LINKS: Record<"sandbox" | "live", Links> = {
       25: "https://buy.stripe.com/cNicN69Cb7mW75na8Vawo08",
     },
     portal: "https://billing.stripe.com/p/login/8x214oaGf7mWahzgxjawo00",
+    server: "",
   },
 };
 

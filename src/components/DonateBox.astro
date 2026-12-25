@@ -1,8 +1,10 @@
 ---
 // The donate box: monthly or once, an amount, and one button to the payment page.
-// The payment links are in src/site.ts. While a link is empty, the button opens an
+// With our donate server (PAYMENTS.server in src/site.ts) it's a form: Other gets a field for the
+// amount, and the email lets the server put all gifts of one person on one Stripe customer.
+// Without it, each choice is a Stripe payment link; while a link is empty, the button opens an
 // email to us with the chosen amount, so it always does something useful.
-import { CONTACT_EMAIL, DONATE_AMOUNTS, DONATE_LINKS, FOUNDATION } from "../site";
+import { CONTACT_EMAIL, DONATE_AMOUNTS, DONATE_LINKS, FOUNDATION, PAYMENTS } from "../site";
 
 interface Props {
   /** "dark" on the green block, "light" on the page background. */
@@ -38,27 +40,47 @@ for (const freq of ["monthly", "once"] as Freq[]) {
   }
 }
 const start = choices["monthly-25"];
+const server = PAYMENTS.server;
+const Box = server ? "form" : "div";
+const formProps = server ? { method: "post", action: server } : {};
 ---
 
-<div class:list={["donate", tone]} data-donate data-choices={JSON.stringify(choices)}>
+<Box class:list={["donate", tone]} data-donate data-choices={JSON.stringify(choices)} {...formProps}>
   <fieldset class="freq">
     <legend class="visually-hidden">How often</legend>
-    <label><input type="radio" name={`freq-${id}`} value="monthly" checked /><span>Monthly</span></label>
-    <label><input type="radio" name={`freq-${id}`} value="once" /><span>Once</span></label>
+    <label><input type="radio" name={server ? "freq" : `freq-${id}`} value="monthly" checked /><span>Monthly</span></label>
+    <label><input type="radio" name={server ? "freq" : `freq-${id}`} value="once" /><span>Once</span></label>
   </fieldset>
   <fieldset class="amounts">
     <legend class="visually-hidden">Amount</legend>
     {
       DONATE_AMOUNTS.map((a) => (
         <label>
-          <input type="radio" name={`amount-${id}`} value={String(a)} checked={a === 25} />
+          <input type="radio" name={server ? "amount" : `amount-${id}`} value={String(a)} checked={a === 25} />
           <span class="num">€{a}</span>
         </label>
       ))
     }
-    <label><input type="radio" name={`amount-${id}`} value="other" /><span>Other</span></label>
+    <label><input type="radio" name={server ? "amount" : `amount-${id}`} value="other" /><span>Other</span></label>
   </fieldset>
-  <a class="btn go" href={start.href}>{start.text}</a>
+  {
+    server ? (
+      <>
+        <label class="own" data-own>
+          <span>€</span>
+          <input type="number" name="own" min="1" max="10000" step="any" inputmode="decimal" aria-label="Your own amount in euros" />
+          <span data-per> a month</span>
+        </label>
+        <label class="email">
+          <span>Your email, for the receipt</span>
+          <input type="email" name="email" required autocomplete="email" />
+        </label>
+        <button class="btn go">{start.text}</button>
+      </>
+    ) : (
+      <a class="btn go" href={start.href}>{start.text}</a>
+    )
+  }
   {
     FOUNDATION.iban && (
       <p class="iban">
@@ -66,18 +88,32 @@ const start = choices["monthly-25"];
       </p>
     )
   }
-</div>
+</Box>
 
 <script>
   document.querySelectorAll<HTMLElement>("[data-donate]").forEach((box) => {
     const choices = JSON.parse(box.dataset.choices ?? "{}");
-    const go = box.querySelector<HTMLAnchorElement>(".go")!;
+    const go = box.querySelector<HTMLAnchorElement | HTMLButtonElement>(".go")!;
+    const own = box.querySelector<HTMLInputElement>('[name="own"]');
     const update = () => {
       const freq = box.querySelector<HTMLInputElement>('.freq input:checked')?.value;
       const amount = box.querySelector<HTMLInputElement>('.amounts input:checked')?.value;
       const choice = choices[`${freq}-${amount}`];
+      if (own) {
+        // With the server: Other shows a field for the amount, and the button says what it'll be.
+        const other = amount === "other";
+        own.disabled = !other;
+        own.required = other;
+        own.closest<HTMLElement>("[data-own]")!.hidden = !other;
+        box.querySelector<HTMLElement>("[data-per]")!.hidden = freq !== "monthly";
+        const euros = own.value ? `€${own.value}` : "";
+        go.textContent = other
+          ? `Donate ${euros}${euros && freq === "monthly" ? " a month" : ""} →`.replace("  ", " ")
+          : choice.text;
+        return;
+      }
       if (choice) {
-        go.href = choice.href;
+        (go as HTMLAnchorElement).href = choice.href;
         go.textContent = choice.text;
       }
     };
@@ -86,6 +122,10 @@ const start = choices["monthly-25"];
     if (start === "once" || start === "monthly")
       box.querySelector<HTMLInputElement>(`[value="${start}"]`)!.checked = true;
     box.addEventListener("change", update);
+    box.addEventListener("input", update);
+    box.addEventListener("change", (e) => {
+      if (own && (e.target as HTMLInputElement).value === "other") own.focus();
+    });
     update();
   });
 </script>
@@ -107,7 +147,7 @@ const start = choices["monthly-25"];
     width: 1px;
     height: 1px;
   }
-  input:focus-visible + span {
+  fieldset input:focus-visible + span {
     outline: 2px solid var(--sun);
     outline-offset: 2px;
   }
@@ -154,6 +194,56 @@ const start = choices["monthly-25"];
     background: rgba(0, 0, 0, 0.04);
   }
 
+  .own {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: 16px;
+    font-size: clamp(1.15rem, 2.4vw, 1.6rem);
+    font-weight: 500;
+    cursor: text;
+  }
+  .own[hidden] {
+    display: none;
+  }
+  .own input,
+  .email input {
+    position: static;
+    opacity: 1;
+    width: 100%;
+    height: auto;
+    border: 0;
+    border-bottom: 1px solid currentColor;
+    border-radius: 0;
+    padding: 4px 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+  .own input {
+    width: 5em;
+    appearance: textfield;
+  }
+  .own input::-webkit-inner-spin-button,
+  .own input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  .own input:focus,
+  .email input:focus {
+    outline: none;
+    border-bottom: 2px solid var(--sun);
+  }
+  .email {
+    display: block;
+    margin-top: 22px;
+    font-size: 0.95rem;
+    cursor: text;
+  }
+  .email input {
+    margin-top: 2px;
+    font-size: 1.1rem;
+  }
   .go {
     margin-top: 24px;
   }

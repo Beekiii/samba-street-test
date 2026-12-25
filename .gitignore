@@ -12,3 +12,6 @@ private/
 # Logs of the Firebase tool, they can contain a login
 *-debug.log
 .firebase/
+# The donate server's local files (and never its secrets)
+.wrangler/
+.dev.vars

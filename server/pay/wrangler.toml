@@ -1,0 +1,33 @@
+# The donate server. Deploy with `npx wrangler deploy` (live) or `npx wrangler deploy --env sandbox`.
+# The Stripe key is a secret: `npx wrangler secret put STRIPE_KEY` (add `--env sandbox` for the test one).
+name = "samba-street-pay"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+SITE = "https://sambastreet.charity"
+PRODUCT_ONCE = "prod_VrvhVFfba17VjM"
+PRODUCT_MONTHLY = "prod_Vrvc0LijlrXWV9"
+PRODUCT_SEAT = "prod_Vs6Wk5NTQQyAxm"
+
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+# The test site, with the Stripe sandbox "Samba Street test" (only test money).
+[env.sandbox]
+name = "samba-street-pay-test"
+
+[env.sandbox.vars]
+SITE = "https://test.sambastreet.charity"
+ALSO_ALLOWED = "http://localhost:4321,http://localhost:4614"
+PRODUCT_ONCE = "prod_VryGR2Shzs2TQn"
+PRODUCT_MONTHLY = "prod_VryG3yOy17agLJ"
+PRODUCT_SEAT = "prod_VryGI64eerur0v"
+
+[[env.sandbox.ratelimits]]
+name = "LIMITER"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }

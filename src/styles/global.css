@@ -90,6 +90,14 @@ a {
 .btn:hover {
   background: #ffd426;
 }
+/* The same look for a form's button as for a link. */
+button.btn {
+  border: 0;
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
 .btn-sm {
   padding: 9px 16px;
 }
