@@ -1,3 +1,4 @@
 date,type,amount,category,description
 2026-12-12,in,100,Individual donation,Paid into the new bank account (promised on 2026-12-12)
 2026-12-25,in,10,Individual donation,First gift through the website (Stripe and iDEAL)
+2026-12-25,in,10,Individual donation,First monthly gift through the website (Stripe and card)
