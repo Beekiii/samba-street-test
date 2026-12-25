@@ -59,9 +59,22 @@ const PAYMENT_LINKS: Record<"sandbox" | "live", Links> = {
     portal: "https://billing.stripe.com/p/login/test_7sYeVe0515z18yL6k3cV201",
   },
   live: {
-    monthly: { 10: "", 25: "", 50: "", other: "" },
-    once: { 10: "", 25: "", 50: "", other: "" },
-    seat: { 10: "", 25: "" },
+    monthly: {
+      10: "https://buy.stripe.com/8x214oaGf7mWahzgxjawo00",
+      25: "https://buy.stripe.com/00w8wQdSrcHgahz6WJawo02",
+      50: "https://buy.stripe.com/9B628s3dNfTscpH4OBawo04",
+      other: "",
+    },
+    once: {
+      10: "https://donate.stripe.com/eVq9AU8y77mWblD2Gtawo01",
+      25: "https://donate.stripe.com/8x23cweWv6iSahz0ylawo03",
+      50: "https://donate.stripe.com/eVqdRa7u3fTsdtL4OBawo05",
+      other: "https://donate.stripe.com/6oU4gA9Cb0Yy75n94Rawo06",
+    },
+    seat: {
+      10: "https://buy.stripe.com/aFaeVe7u3ePocpH6WJawo07",
+      25: "https://buy.stripe.com/cNicN69Cb7mW75na8Vawo08",
+    },
     portal: "https://billing.stripe.com/p/login/8x214oaGf7mWahzgxjawo00",
   },
 };
