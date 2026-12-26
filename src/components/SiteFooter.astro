@@ -1,6 +1,5 @@
 ---
 import { CONTACT_EMAIL, FOUNDATION } from "../site";
-import { getPublishedPosts } from "../journal";
 
 interface Props {
   /** Thin line and extra space above (pages that don't end on a coloured block). */
@@ -8,7 +7,6 @@ interface Props {
 }
 
 const { line = false } = Astro.props;
-const hasPosts = (await getPublishedPosts()).length > 0;
 const { kvk, rsin, iban } = FOUNDATION;
 const registered = kvk || rsin || iban;
 ---
@@ -36,7 +34,6 @@ const registered = kvk || rsin || iban;
     <p>
       <a href="/foundation/">About the foundation</a><br />
       <a href="/#where-it-goes">Where the money goes</a>
-      {hasPosts && <><br /><a href="/journal/">Journal</a></>}
     </p>
     <p><a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
   </div>

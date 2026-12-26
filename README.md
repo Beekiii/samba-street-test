@@ -2,7 +2,7 @@
 
 Website for Stichting Samba Street, a football academy at Nkazimlo Primary School in Khayelitsha, Cape Town. Built with [Astro](https://astro.build) as a static site.
 
-The homepage tells one story along a timeline: what we saw (November 2026), where we are now (December 2026, with the start budget and a donate button), the plan from April 2027, the seasons, where the money goes, and the stand where people pick their own seat. Other pages: Donate, the sticker album of each season (photos and videos), About the foundation, and the Journal.
+The homepage tells one story along a timeline: what we saw (November 2026), where we are now (December 2026, with the start budget and a donate button), the plan from April 2027, the seasons, where the money goes, and the stand where people pick their own seat. Other pages: Donate, the sticker album of each season (photos and videos) and About the foundation.
 
 ## Run it locally
 
@@ -24,7 +24,7 @@ npm run preview  # preview the built site
 | Who has which seat and advertising board in the stand | `data/seats.csv` and `data/boards.csv` (see [The stand](#the-stand) below) |
 | The stand: amounts, the price of a board, the words on the free boards | `STAND` in `src/site.ts` |
 | The seasons: title, cover photo, first session, training days, school terms and holidays, parts of the album (the programmes, the squares and the training weeks) | `SEASONS` in `src/site.ts` |
-| Photos and videos in the sticker album | In the browser via Pages CMS (see [The sticker album](#the-sticker-album) below). Files: `src/content/album/` (one per sticker), `src/assets/album/` (photos) |
+| Photos and videos in the sticker album | Sent to Claude, who puts them in (see [The sticker album](#the-sticker-album) below). Files: `src/content/album/` (one per sticker), `src/assets/album/` (photos) |
 | Tournament dates and schools | `TOURNAMENTS` and `SCHOOLS` in `src/site.ts` |
 | Tournament games and results | `data/games.csv` |
 | Donations, for the "raised" counter | `data/finances.csv` |
@@ -34,8 +34,6 @@ npm run preview  # preview the built site
 | Homepage text | `src/pages/index.astro` |
 | Other pages | `src/pages/donate/`, `src/pages/[season].astro` (sticker album), `src/pages/foundation.astro` |
 | Donate box (monthly/once, amounts) | `src/components/DonateBox.astro` |
-| Journal posts | In the browser via Pages CMS (see [Journal](#journal) below). Files: `src/content/journal/` (text), `src/assets/journal/` (photos) |
-| Journal pages and design | `src/pages/journal/` (list and post pages), "From the journal" in `src/pages/index.astro` |
 | Header and footer | `src/components/SiteHeader.astro`, `src/components/SiteFooter.astro` |
 | Logo and icons | `brand/samba-street-logo.png` (full-size original), `public/images/logo.png`, `public/images/logo-128.png` (header), `public/favicon.png`, `public/apple-touch-icon.png` |
 
@@ -98,17 +96,16 @@ The cover photo goes in `src/assets/site/` (JPG).
 
 Every season has an album with 30 numbered places, on its own page (`/season-one/`). A place stays empty until it has a photo or a video. Then it becomes a sticker, and a click shows it big. People get there from the programme of that season on the homepage ("Open the sticker album").
 
-Fill it in with [Pages CMS](https://app.pagescms.org), like the Journal:
+The user sends the photos or YouTube links (with the sticker, and if they like a date and one or two sentences) to Claude, who puts them in. Pages CMS was removed on 26 December 2026. To fill in a sticker by hand:
 
-1. Open **Sticker album** and choose the sticker.
-2. Add a **photo**, or the link to a **YouTube video** or Short. With a video, add a photo too: that's the picture people see before it plays.
-3. If you like, add the date and one or two sentences. You can also change the name of the sticker.
-4. Click **Save**. The site is updated within 1–2 minutes.
+1. Put the photo in `src/assets/album/` (JPG, PNG or WebP; iPhone HEIC photos don't work).
+2. In the sticker's file in `src/content/album/` (for example `season-1-05-new-boots.yml`), fill in `photo: ../../assets/album/<file>`, and/or `video:` with the link to a **YouTube video** or Short. With a video, add a photo too: that's the picture people see before it plays.
+3. If you like, fill in `date:` and `text:` (one or two sentences). You can also change `title:`.
+4. Build, check, commit and push to `main`. The site is updated within 1–2 minutes.
 
 - Only use photos and videos of kids with written permission from their parents, and don't write their names. This goes for YouTube too: an "Unlisted" video can still be seen by everyone who visits the album.
-- The same rules apply as for the [photos in the Journal](#photos-1): JPG or PNG, and location tagging off.
+- **Turn off location tagging** on the phone you use for academy photos (iPhone: Settings → Privacy & Security → Location Services → Camera → Never; Android: camera settings → Location tags off). The original files are visible in the public GitHub repo; the photos shown on the website don't contain this. No need to make photos smaller first: the site makes small versions itself.
 - A link that isn't a YouTube video stops the build, so the old version of the site stays up until it's fixed.
-- Adding or deleting places isn't possible in Pages CMS. That's done in the files (see step 5 above).
 
 ## Tournaments
 
@@ -139,7 +136,7 @@ The site is live on **https://sambastreet.charity** since 13 December 2026, befo
 
 ### Putting changes live
 
-Pages CMS saves straight to `main`, so get those changes first: `git pull origin main` on `fundraising`. Then `git push origin fundraising:main`. The site on sambastreet.charity updates within a few minutes.
+Get any changes on `main` first (`git pull origin main` on `fundraising`), then `git push origin fundraising:main`. The site on sambastreet.charity updates within a few minutes.
 
 ### The test site
 
@@ -165,50 +162,6 @@ The photos in `src/assets/site/` are placeholders until the academy has its own 
 | `tournament.jpg` | Tournaments | Pexels (photo 38717055) | Pexels License (free) |
 
 None of these photos need a credit on the site. Check the licence before adding one from somewhere else.
-
-## Journal
-
-News and stories live at **https://sambastreet.charity/journal**. Posts are written in the browser with [Pages CMS](https://pagescms.org), a free editor that saves straight into this GitHub repo. No code needed.
-
-The Journal stays off the website until the first post is published: until then there is no /journal page, no Journal link in the header or footer and no "From the journal" block on the homepage. Publishing the first post (with **Draft** off) switches all of it on automatically, so keep **Draft** on while you're trying things out.
-
-### One-time setup
-
-1. Go to https://app.pagescms.org and sign in with the GitHub account that owns the repo.
-2. When asked, install the Pages CMS app on the `samba-street` repository (only that repo is needed).
-3. Open **samba-street**. You will see **Journal** in the menu.
-
-### Write a post
-
-1. Open **Journal → Add an entry**.
-2. Fill in:
-   - **Title**: also becomes the web address, for example `/journal/week-one-of-training/`. Changing the title later doesn't change the address.
-   - **Date**: today by default. Posts are sorted newest first.
-   - **Summary**: one or two sentences for the list and for link previews (WhatsApp, Facebook and so on).
-   - **Cover photo**: the big photo at the top of the post. A landscape photo works best.
-   - **Cover photo description**: a few words on what the photo shows, for people who can't see it.
-   - **Text**: the post itself. To add a photo between paragraphs, type `/` and choose **Image**.
-3. Click **Save**. The site is updated within 1–2 minutes.
-
-To save a post without showing it yet, turn on **Draft**. Turn it off and save again to publish. Editing or deleting a post works the same way: open it, change it and save.
-
-### Photos
-
-- Use JPG or PNG. iPhone HEIC photos don't work. Most phones convert to JPG automatically when you upload from the browser.
-- No need to make photos smaller first: the website automatically makes small versions for phones. The original upload is kept in the repo.
-- Only use photos of kids with written permission from their parents.
-- **Turn off location tagging** on the phone you use for academy photos (iPhone: Settings → Privacy & Security → Location Services → Camera → Never; Android: camera settings → Location tags off). Phone photos often contain where they were taken, and the original files are visible in the public GitHub repo. The photos shown on the website don't contain this.
-
-Videos in a post are a later step: they will most likely be embedded from YouTube rather than uploaded. In the [sticker album](#the-sticker-album) they already work.
-
-### How it works (for developers)
-
-- Settings for the editor: `.pages.yml`. Fields must match the schema in `src/content.config.ts`.
-- Posts are Markdown files in `src/content/journal/`. Photos are in `src/assets/journal/` and are referenced with relative paths (`../../assets/journal/…`), so Astro resizes them. A small plugin in `astro.config.mjs` gives photos inside the text several sizes.
-- Drafts are filtered out in `src/journal.ts`.
-- With no published posts, no Journal pages are built at all. That's why the list page is `src/pages/journal/[...list].astro`: a normal page is always built, but this one's `getStaticPaths` can return nothing.
-- The empty `.gitkeep` files in `src/content/journal/` and `src/assets/journal/` keep those folders on GitHub while they're empty. Don't delete them: without the photo folder, Pages CMS can't upload photos.
-- If you delete the last post locally, run `npx astro build --force` once to clear Astro's cache. GitHub always builds from scratch.
 
 ## The dashboard (private)
 

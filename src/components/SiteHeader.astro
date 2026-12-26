@@ -1,25 +1,21 @@
 ---
 import { SEASONS } from "../site";
-import { getPublishedPosts } from "../journal";
 import { seasonName } from "../transparency";
 
 interface Props {
-  /** White text over a photo (homepage hero, journal post). */
+  /** White text over a photo (homepage hero). */
   overlay?: boolean;
   /** No line underneath, for a page that starts with a coloured block. */
   plain?: boolean;
-  current?: "journal" | "season" | "foundation" | "donate";
+  current?: "season" | "foundation" | "donate";
 }
 
 const { overlay = false, plain = false, current } = Astro.props;
-// The Journal link only appears once there is something to read.
-const hasPosts = (await getPublishedPosts()).length > 0;
 
 const links = [
   { href: "/#story", label: "Our story", key: "story" },
   // The current season, under "Follow every season." on the homepage.
   { href: "/#seasons", label: seasonName(SEASONS.length), key: "season" },
-  ...(hasPosts ? [{ href: "/journal/", label: "Journal", key: "journal" }] : []),
 ];
 ---
 

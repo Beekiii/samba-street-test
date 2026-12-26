@@ -8,7 +8,6 @@ import BudgetSplit from "../components/BudgetSplit.astro";
 import Stand from "../components/Stand.astro";
 import Tournaments from "../components/Tournaments.astro";
 import { CONTACT_EMAIL, SEASONS } from "../site";
-import { getPublishedPosts, postUrl, formatDate, isoDate } from "../journal";
 import { startBudget, monthlyBudget, goal, euro, trainingWeeks, currentSeason } from "../transparency";
 import { money } from "../dashboard/finances";
 
@@ -25,9 +24,6 @@ const budget = startBudget();
 const monthly = monthlyBudget();
 const perPlayer = euro(monthly.total / currentSeason.players);
 const progress = await goal();
-
-// Latest journal posts, shown once there are any.
-const posts = (await getPublishedPosts()).slice(0, 3);
 
 // The hero photo as link preview (WhatsApp, Facebook and so on).
 const shareImage = await getImage({ src: hero, width: 1200, format: "jpg" });
@@ -384,26 +380,6 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
         <Programmes />
       </div>
     </section>
-
-    {
-      posts.length > 0 && (
-        <section class="block" aria-labelledby="journal-title">
-          <p class="label" id="journal-title">From the journal</p>
-          <div class="reveal">
-            <div class="posts">
-              {posts.map((post) => (
-                <a href={postUrl(post)}>
-                  <Image src={post.data.cover} alt="" widths={[480, 720]} sizes="(min-width: 900px) 290px, 100vw" />
-                  <time datetime={isoDate(post.data.date)}>{formatDate(post.data.date)}</time>
-                  <h3>{post.data.title}</h3>
-                </a>
-              ))}
-            </div>
-            <a class="btn-line more" href="/journal/">All journal entries →</a>
-          </div>
-        </section>
-      )
-    }
 
     <!-- Where it goes: what the season costs per month -->
     <section class="block" id="where-it-goes" aria-labelledby="budget-title">
@@ -944,45 +920,6 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", 
   .block .lead {
     margin-top: 20px;
   }
-  .more {
-    margin-top: 40px;
-  }
-
-  .posts {
-    display: grid;
-    gap: 32px;
-  }
-  @media (min-width: 720px) {
-    .posts {
-      grid-template-columns: repeat(3, 1fr);
-      gap: 24px;
-    }
-  }
-  .posts a {
-    text-decoration: none;
-  }
-  .posts :global(img) {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 3 / 2;
-    object-fit: cover;
-    margin-bottom: 14px;
-  }
-  .posts time {
-    font-size: 0.875rem;
-    color: var(--muted);
-  }
-  .posts h3 {
-    margin-top: 4px;
-    font-size: 1.25rem;
-    font-weight: 500;
-    letter-spacing: -0.015em;
-    line-height: 1.25;
-  }
-  .posts a:hover h3 {
-    color: var(--accent);
-  }
-
   /* Where it goes: the monthly budget. */
   .budget {
     margin-top: 52px;

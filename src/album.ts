@@ -1,6 +1,11 @@
 // The sticker album: the places and their photos and videos from src/content/album/.
 import { getCollection } from "astro:content";
 
+/** For example "10 March 2027". */
+export function formatDate(date: Date): string {
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 const YOUTUBE =
   /^https:\/\/(?:youtu\.be\/|(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|(shorts)\/|live\/|embed\/))([\w-]{11})/;
 
