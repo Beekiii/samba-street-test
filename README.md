@@ -143,11 +143,11 @@ Pages CMS saves straight to `main`, so get those changes first: `git pull origin
 
 ### The test site
 
-- It's a copy of this repo, `Beekiii/samba-street-test`, published with GitHub Pages on `test.sambastreet.charity`.
+- It's a copy of this repo, `sambastreetcharity/samba-street-test`, published with GitHub Pages on `test.sambastreet.charity`.
 - To update it, push the branch there: `git push test fundraising:main`. It rebuilds in about a minute.
 - The repo variable `NOINDEX=1` adds a "noindex" tag to every page, so search engines skip the test site. The live site doesn't have that variable.
 - The repo variable `PAYMENTS=sandbox` makes the donate buttons use the Stripe sandbox "Samba Street test", where only test money exists (test card `4242 4242 4242 4242`). The live site doesn't have it, so it uses the real links.
-- DNS at Namecheap: a `CNAME` record `test` pointing to `beekiii.github.io.`
+- DNS at Namecheap: a `CNAME` record `test` pointing to `sambastreetcharity.github.io.`
 - When the test site is no longer needed, delete the repo and the DNS record together, so nobody else can take over that address.
 
 ## Photos
@@ -246,8 +246,8 @@ Three tabs. **Sponsors** (where it opens): calling and emailing clubs and busine
 The site is live at **https://sambastreet.charity**, hosted for free on GitHub Pages.
 
 - **Publish a change:** commit and push to `main`. GitHub builds and publishes the site in about a minute (see the Actions tab of the repo).
-- **Repo:** https://github.com/GodsPlan027/samba-street (public, so never commit secrets).
-- **Domain:** bought at Namecheap. DNS (Advanced DNS tab): four `A` records for `@` pointing to `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`, and a `CNAME` record `www` pointing to `godsplan027.github.io.`
+- **Repo:** https://github.com/sambastreetcharity/samba-street (public, so never commit secrets). The GitHub account `sambastreetcharity` (hello@sambastreet.charity) owns it and the test repo; on this Mac it's reached over SSH as `git@github-sambastreet:` (its own key, see `~/.ssh/config`).
+- **Domain:** bought at Namecheap. DNS (Advanced DNS tab): four `A` records for `@` pointing to `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`, and a `CNAME` record `www` pointing to `sambastreetcharity.github.io.`, and a `TXT` record `_github-pages-challenge-sambastreetcharity` that verifies the domain for that GitHub account, so no other account can use it.
 - The file `public/CNAME` tells GitHub Pages which domain to use. Don't delete it.
 
 ## Still to fill in
