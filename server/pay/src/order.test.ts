@@ -49,7 +49,7 @@ test("a monthly gift for someone new", () => {
   assert.equal(p["line_items[0][price_data][unit_amount]"], "1750");
   assert.equal(p["line_items[0][price_data][recurring][interval]"], "month");
   assert.equal(p["line_items[0][price_data][product]"], "prod_month");
-  assert.deepEqual([p["payment_method_types[0]"], p["payment_method_types[1]"], p["payment_method_types[2]"]], ["card", "ideal", "sepa_debit"]);
+  assert.deepEqual([p["allowed_payment_method_types[0]"], p["allowed_payment_method_types[1]"], p["allowed_payment_method_types[2]"]], ["card", "ideal", "sepa_debit"]);
   assert.equal(p.customer_creation, undefined);
   assert.equal(p.success_url, "https://sambastreet.charity/donate/thank-you/");
 });
@@ -62,7 +62,7 @@ test("a one-off gift from someone who already gives goes on the same customer", 
   assert.equal(p.customer_creation, undefined);
   assert.equal(p.submit_type, "donate");
   assert.equal(p["invoice_creation[enabled]"], "true");
-  assert.equal(p["payment_method_types[2]"], "bancontact");
+  assert.equal(p["allowed_payment_method_types[2]"], "bancontact");
   assert.equal(p["line_items[0][price_data][recurring][interval]"], undefined);
 });
 

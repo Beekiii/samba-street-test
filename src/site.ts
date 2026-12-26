@@ -60,7 +60,7 @@ const PAYMENT_LINKS: Record<"sandbox" | "live", Links> = {
       25: "https://buy.stripe.com/test_00wfZieZVgdF2anfUDcV208",
     },
     portal: "https://billing.stripe.com/p/login/test_7sYeVe0515z18yL6k3cV201",
-    server: "",
+    server: "https://samba-street-pay-test.sambastreet.workers.dev",
   },
   live: {
     monthly: {

@@ -82,7 +82,7 @@ export function sessionParams(order: Order, settings: Settings, customer?: strin
     "metadata[kind]": kind,
     "metadata[amount]": String(cents / 100),
   };
-  METHODS[kind].forEach((m, i) => (p[`payment_method_types[${i}]`] = m));
+  METHODS[kind].forEach((m, i) => (p[`allowed_payment_method_types[${i}]`] = m));
 
   if (customer) p.customer = customer;
   else p.customer_email = order.email;
